@@ -2,6 +2,9 @@
 // Glass_carWindow 1.2 添加"Reflection Scale"参数，控制反射图的明显度
 // Glass_carWindow 1.3 优化反射，添加反射贴图位移，添加GUI控制，Glass_carWindow添加Ramp渐变贴图，可用于模拟肥皂泡效果
 // Glass_carWindow 1.4 添加顶点风动位移，可用于模拟树叶飘动、生物游动效果
+// Glass_carWindow 1.5 修复三个菲涅尔参数失效：双面取 |dot(N,V)| 避免背面被钳成常数、
+//                      高光真正应用菲涅尔增益、反射按菲涅尔混合
+// Glass_carWindow 1.6 修复透明区域高光被"过渡"成透明：底色与高光分离，高光不再乘玻璃本体 alpha；同时减弱高光对菲涅尔的依赖（原 (fresnel+0.1) 在正对视角只剩 10%）
 
 Shader "Custom/Glass_carWindow"
 {
@@ -176,8 +179,11 @@ Shader "Custom/Glass_carWindow"
             // 计算菲涅尔效果
             float CalculateFresnel(float3 normalWS, float3 viewDirWS)
             {
-                float fresnel = saturate(dot(normalWS, viewDirWS));
-                fresnel = _FresnelBias + _FresnelScale * fastPow(1.0 - fresnel, _FresnelPower);
+                // 车窗是双面玻璃：从车内看时 dot(N,V) 为负，saturate 后恒为 0，
+                // 会让 fresnel 变成 saturate(_FresnelBias + _FresnelScale)（通常=1），
+                // 三个菲涅尔参数被完全钳死、滑动无效果。取绝对值后正反面都有正确梯度。
+                float NdotV = abs(dot(normalWS, viewDirWS));
+                float fresnel = _FresnelBias + _FresnelScale * fastPow(saturate(1.0 - NdotV), _FresnelPower);
                 return saturate(fresnel);
             }
             #ifdef _USEFRESNELRAMP
@@ -231,10 +237,12 @@ Shader "Custom/Glass_carWindow"
                 specular *= normalization;
                 
                 // 高光受菲涅尔影响（边缘更亮）
-                half fresnelBoost = lerp(0.5, 0.8, fresnel);
+                // 已弱化：原 lerp(0.5, 0.8) 在低菲涅尔（高透明）区域会把高光压到 0.5 倍，
+                // 叠加外部的菲涅尔系数后高光几乎消失，现改为接近恒定的区间
+                half fresnelBoost = lerp(0.7, 0.9, fresnel);
                 
                 // 玻璃材质的高光
-                return lightColor * specular * shadowAttenuation;
+                return lightColor * specular * shadowAttenuation * fresnelBoost;
             }
 
             Varyings vert(Attributes input)
@@ -321,9 +329,9 @@ Shader "Custom/Glass_carWindow"
                     float3 reflectionColor = SampleSphericalReflection(reflectionVector, lerp(_ReflectionBlur,0,_Smoothness));
                     reflectionColor *= _ReflectionScale;
                     
-                    // 混合反射（fresnel后面乘以的值控制反射贴图的突出显示度）
-                    // finalColor = lerp(glassColor, reflectionColor*reflectionColor*glassColor, saturate(fresnel*_ReflectionScale));
-                    finalColor = reflectionColor*glassColor;
+                    // 混合反射：菲涅尔越大（视线越掠射/边缘）反射越强，正对时保留玻璃本色
+                    // 三个菲涅尔参数由此直接控制反射强度分布
+                    finalColor = lerp(glassColor, reflectionColor * glassColor, saturate(fresnel));
                 #endif
                 
                 // ============================================
@@ -341,37 +349,61 @@ Shader "Custom/Glass_carWindow"
                 // 获取主光源
                 Light mainLight = GetMainLight();
                 half3 lightColor = mainLight.color * mainLight.distanceAttenuation;
-                finalColor *= lightColor;
                 // 获取阴影（玻璃也应该受阴影影响）
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 half shadowAttenuation = mainLight.shadowAttenuation;
                 
                 // 计算高光（传入fresnel，让边缘高光更亮）
-                half3 specular = FastSpecular(normalWS, mainLight.direction, viewDirWS, lightColor, shadowAttenuation, fresnel) *AdjustSaturation(glassColor,0.5)*(fresnel + 0.1)* _SpecularStrength;
+                // 减弱菲涅尔影响：原 (fresnel + 0.1) 在正对视角（fresnel≈0）时只保留 10%，
+                // 而正对视角恰是玻璃最透明处，高光因此被压到几乎看不见。
+                // 改为 lerp(0.65, 1.0, fresnel)：透明区保留 65% 亮度，仅边缘略微增强。
+                half3 specular = FastSpecular(normalWS, mainLight.direction, viewDirWS, lightColor, shadowAttenuation, fresnel) * AdjustSaturation(glassColor,0.5) * lerp(0.65, 1.0, fresnel) * _SpecularStrength;
                 
                 // 确保高光可见（调试用）
                 // return half4(specular * 10.0, 1.0); // 取消注释此行可以只看高光
                 
-                finalColor += specular;
+                // ============================================
+                // 玻璃底色 与 高光 分离处理
+                // 原因：预乘 Alpha 时若把高光和底色一起乘 alpha，玻璃越透明
+                //       高光就越暗（高光被"过渡"成透明），高光形状完全丢失。
+                // 现在：底色仍按 alpha 衰减（背景正常透出），
+                //       高光独立保留亮度，不再被玻璃本体不透明度压暗。
+                // ============================================
+                half3 glassCol = finalColor * lightColor;   // 玻璃底色（玻璃色 / 反射 / Ramp）
+                half3 specCol  = specular;                   // 高光
                 
                 // 简单的环境光
                 // half3 ambient = half3(0.05, 0.05, 0.05);
-                // finalColor += ambient;
+                // glassCol += ambient;
                 
                 // 应用雾效
-                finalColor = MixFog(finalColor, input.fogFactor);
+                //   底色：与 URP 标准一致（混向雾色）
+                //   高光：只做亮度衰减，不混向雾色（高光是叠加项，混雾色会被额外提亮）
+                glassCol = MixFog(glassCol, input.fogFactor);
+                #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
+                    specCol *= ComputeFogIntensity(input.fogFactor);
+                #endif
                 
-                // 计算高光亮度（用于透明度）
+                // 计算高光亮度（用于提升该处不透明度）
                 half specularLuminance = dot(specular, half3(0.299, 0.587, 0.114));
                 
                 // 透明度计算：
                 // 1. 基础透明度受菲涅尔影响（边缘更不透明）
+                // 2. 高光处额外提升不透明度，让高光盖住背景、像"打在玻璃上"
                 half baseAlpha = lerp(_BaseColor.a, 1, fresnel);
-                half finalAlpha = saturate(baseAlpha + specularLuminance)*_Transparency;
+                // alphaFromBase：玻璃本体 + 高光贡献的不透明度（不含全局透明度）
+                half alphaFromBase = saturate(baseAlpha + specularLuminance);
+                half finalAlpha = alphaFromBase * _Transparency;
                 
-                // 预乘Alpha：将颜色乘以alpha，让高光以叠加方式显示
-                // 这样高光在亮背景下不会变暗
-                finalColor *= finalAlpha;
+                // 高光不随玻璃本体的不透明度衰减：
+                //   透明区（alpha 低）高光仍保留完整亮度，不再被"过渡"成透明
+                //   仅受 _Transparency 整体开关控制（_Transparency=0 时高光完全关闭）
+                half specWeight = _Transparency;
+                
+                // 预乘Alpha：
+                //   底色乘 alpha（背景正常透出）
+                //   高光单独加权后叠加（透明区域仍保留较高亮度）
+                finalColor = glassCol * finalAlpha + specCol * specWeight;
                 
                 return half4(finalColor, finalAlpha);
             }

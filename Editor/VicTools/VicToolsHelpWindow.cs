@@ -174,7 +174,14 @@ namespace VicTools
                 });
             }
 
+            Add("v3.0.4",
+                "【场景工具 v3.10】\"添加渲染管线配置文件\"清单统一检查是否已在资源箱：已在箱内的条目行内【添加】按钮锁定（不可点）。",
+                "[Shader:URP] CustomToon 1.6 添加优化软阴影（对齐 PBR_Mobile_NEW 的 _UseSoftShadow / _Softness）：添加阴影透明度控制参数。"
+            );
+
             Add("v3.0.3",
+                "[Shader:URP] Glass_carWindow 1.6 修复透明区域高光被\"过渡\"成透明：底色与高光分离，高光不再乘玻璃本体 alpha；同时减弱高光对菲涅尔的依赖（原 (fresnel+0.1) 在正对视角只剩 10%）。",
+                "[Shader:URP] Glass_carWindow 1.5 修复三个菲涅尔参数（菲涅尔指数/基础强度/边缘强度）滑动无效果。",
                 "[Shader:URP] FurShell 2.2 “光影遮蔽”参数优化，削减“光影遮蔽”对底层毛发模型的暗度影响。",
                 "【场景工具 v3.9】“添加项目中渲染管线配置文件”确认窗口新增蓝色【添加引用对象（N）】按钮：清单中“被项目引用”（ProjectSettings 引用 / 当前生效）的渲染管线配置标为蓝色，可一键只把项目真正在用的渲染管线配置（含其渲染器数据）加入资源箱。"
             );
@@ -259,7 +266,7 @@ namespace VicTools
             );
 
             Add("v2.12.4",
-                "[Edit] RoadScroll v2.6 修复 ESC 选中脚本对象功能在 roadSegment 包含子对象时失效。",
+                "[Tools] RoadScroll v2.6 修复 ESC 选中脚本对象功能在 roadSegment 包含子对象时失效。",
                 "[Shader:URP] TransCutout3.0 透明计算统一移至 DepthOnly pass，v3.0 关键改版（基于PreZ）",
                 "[Shader:URP] PBR_Mobile_NEW8.4 PBR 粗糙度钳制对齐 URP 标准：perceptualRoughness 允许到 0（不再硬钳 0.01）。",
                 "[Shader:URP] PBR_Mobile_Trans8.0 继承 PBR_Mobile_NEW8.4：替换高光算法为GGX（ARM Siggraph 2015 移动优化版，D*V*F合并近似）",
@@ -285,7 +292,7 @@ namespace VicTools
             Add("v2.12.1",
                 "[Shader:URP] PBR_Mobile_NEW8.0 新增 GGXSpecularTerm（ARM Siggraph 2015 移动优化版），高光形状更宽、尾部更长，粗糙表面高光更自然，优化室内无光场景表现。",
                 "[Shader:URP] PBR_Mobile_NEW8.1 间接高光：使用反射方向SH增强法线依赖（Lit反射探针的轻量替代）无光照贴图时额外采样反射方向SH，光滑度越高反射方向权重越大（物理正确）添加PBR参数重置按钮。",
-                "[Edit] 添加镜像模型保存菜单，解决镜像模型重开场景丢失问题。",
+                "[Edit] 添加[镜像模型保存]菜单，解决镜像模型重开场景丢失问题。",
                 "[Tools] Compute Buffer Tool v3.6 匹配PBR_Mobile_NEW材质。"
             );
             Add("v2.11.2",

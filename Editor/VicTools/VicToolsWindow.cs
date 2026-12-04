@@ -2080,6 +2080,8 @@ namespace VicTools
                 new VicDropdownItemData("镜像模型→Y轴", LoadItemIcon("Packages/com.youdoo.victools/Editor/Icons~/resetPosition.png"), () => MirrorSelectedModel(MirrorAxis.Y)),
                 new VicDropdownItemData("镜像模型→Z轴", LoadItemIcon("Packages/com.youdoo.victools/Editor/Icons~/resetPosition.png"), () => MirrorSelectedModel(MirrorAxis.Z)),
                 new VicDropdownItemData("→保存镜像Mesh", LoadItemIcon("Packages/com.youdoo.victools/Editor/Icons~/resetPosition.png"), SaveMirrorMeshes),
+                VicDropdownItemData.Separator(),
+                // new VicDropdownItemData("缺失 Prefab 预检（当前场景）", LoadItemIcon("Packages/com.youdoo.victools/Editor/Icons~/scenestools-1.png"), OpenMissingPrefabCheck),
             };
         }
 

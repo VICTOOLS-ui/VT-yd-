@@ -25,10 +25,40 @@ public class CustomToonGUI : ShaderGUI
 
         // ── 基础设置 ──
         EditorGUILayout.Space(6);
-        materialEditor.ShaderProperty(FindProperty("_ReceiveShadows", properties), "自身阴影");
+        EditorGUILayout.LabelField(HeaderStyle.Rich("1 ▌基础设置", HeaderStyle.Base), EditorStyle.Get.BoldLabelRichStyle);
+        var receiveShadows = FindProperty("_ReceiveShadows", properties);
+        materialEditor.ShaderProperty(receiveShadows, "自身阴影");
+        // 阴影不透明度：仅在接收阴影时有效
+        var shadowOpacity = FindProperty("_ShadowOpacity", properties, false);
+        if (shadowOpacity != null && receiveShadows.floatValue > 0.5f)
+        {
+            EditorGUI.indentLevel++;
+            materialEditor.RangeProperty(shadowOpacity, "阴影不透明度");
+            EditorGUI.indentLevel--;
+            // ── 优化软阴影（仅自身阴影开启时生效）──
+            var useSoftShadow = FindProperty("_UseSoftShadow", properties, false);
+            if (useSoftShadow != null)
+            {
+                materialEditor.ShaderProperty(useSoftShadow, "使用优化软阴影");
+                if (useSoftShadow.floatValue > 0.5f)
+                {
+                    var softness = FindProperty("_Softness", properties, false);
+                    if (softness != null)
+                    {
+                        EditorGUI.indentLevel++;
+                        materialEditor.RangeProperty(softness, "阴影柔化半径");
+                        EditorGUI.indentLevel--;
+                    }
+                }
+            }
+        }
+
+
+        // 显式同步关键字（读档 / 脚本改值后 keyword 可能与属性值不一致）
+        SyncMaterialKeywords(material);
 
         // ── 基础颜色 ──
-        HeaderStyle.ShaderProperty(materialEditor, FindProperty("_BaseColor", properties), "基础颜色", HeaderStyle.Base);
+        HeaderStyle.ShaderProperty(materialEditor, FindProperty("_BaseColor", properties), "2 ▌基础颜色", HeaderStyle.Base);
         materialEditor.TexturePropertySingleLine(new GUIContent("主贴图"), FindProperty("_BaseMap", properties));
         materialEditor.TextureScaleOffsetProperty(FindProperty("_BaseMap", properties));
         materialEditor.ShaderProperty(FindProperty("_AmbientColor", properties), "环境光颜色");
@@ -36,7 +66,7 @@ public class CustomToonGUI : ShaderGUI
         // ── 法线 ──
         EditorGUILayout.Space(6);
         var useNormalMap = FindProperty("_UseNormalMap", properties);
-        HeaderStyle.ShaderProperty(materialEditor, useNormalMap, "使用法线贴图", HeaderStyle.Base);
+        HeaderStyle.ShaderProperty(materialEditor, useNormalMap, "3 ▌使用法线贴图", HeaderStyle.Base);
         if (useNormalMap.floatValue > 0.5f)
         {
             EditorGUI.indentLevel++;
@@ -47,13 +77,13 @@ public class CustomToonGUI : ShaderGUI
 
         // ── 高光 ──
         EditorGUILayout.Space(6);
-        EditorGUILayout.LabelField(HeaderStyle.Rich("高光", HeaderStyle.Lighting), EditorStyle.Get.BoldLabelRichStyle);
+        EditorGUILayout.LabelField(HeaderStyle.Rich("4 ▌高光", HeaderStyle.Lighting), EditorStyle.Get.BoldLabelRichStyle);
         materialEditor.ShaderProperty(FindProperty("_SpecularColor", properties), "高光颜色");
         materialEditor.ShaderProperty(FindProperty("_Glossiness", properties), "光滑度");
 
         // ── 明暗交界线 ──
         EditorGUILayout.Space(6);
-        EditorGUILayout.LabelField(HeaderStyle.Rich("明暗交界线", HeaderStyle.Lighting), EditorStyle.Get.BoldLabelRichStyle);
+        EditorGUILayout.LabelField(HeaderStyle.Rich("5 ▌明暗交界线", HeaderStyle.Lighting), EditorStyle.Get.BoldLabelRichStyle);
         materialEditor.ShaderProperty(FindProperty("_ToonSteps", properties), "段数 (1=硬切)");
         materialEditor.ShaderProperty(FindProperty("_ToonSmooth", properties), "段间柔化");
         materialEditor.ShaderProperty(FindProperty("_ToonOffset", properties), "明暗偏移");
@@ -62,14 +92,14 @@ public class CustomToonGUI : ShaderGUI
 
         // ── 亮部边缘光 ──
         EditorGUILayout.Space(6);
-        EditorGUILayout.LabelField(HeaderStyle.Rich("亮部边缘光 (Rim)", HeaderStyle.Fresnel), EditorStyle.Get.BoldLabelRichStyle);
+        EditorGUILayout.LabelField(HeaderStyle.Rich("6 ▌亮部边缘光 (Rim)", HeaderStyle.Fresnel), EditorStyle.Get.BoldLabelRichStyle);
         materialEditor.ShaderProperty(FindProperty("_RimColor", properties), "边缘光颜色");
         materialEditor.ShaderProperty(FindProperty("_RimAmount", properties), "边缘光范围");
         materialEditor.ShaderProperty(FindProperty("_RimThreshold", properties), "边缘光阈值");
 
         // ── 暗部边缘光 ──
         EditorGUILayout.Space(6);
-        EditorGUILayout.LabelField(HeaderStyle.Rich("暗部边缘光", HeaderStyle.Fresnel), EditorStyle.Get.BoldLabelRichStyle);
+        EditorGUILayout.LabelField(HeaderStyle.Rich("7 ▌暗部边缘光", HeaderStyle.Fresnel), EditorStyle.Get.BoldLabelRichStyle);
         materialEditor.ShaderProperty(FindProperty("_DarkRimColor", properties), "暗部边缘光颜色");
         materialEditor.ShaderProperty(FindProperty("_DarkRimAmount", properties), "暗部边缘光范围");
         materialEditor.ShaderProperty(FindProperty("_DarkRimThreshold", properties), "暗部边缘光阈值");
@@ -77,7 +107,7 @@ public class CustomToonGUI : ShaderGUI
         // ── 自发光 ──
         EditorGUILayout.Space(6);
         var useEmissionMap = FindProperty("_UseEmissionMap", properties);
-        HeaderStyle.ShaderProperty(materialEditor, useEmissionMap, "启用自发光贴图", HeaderStyle.Base);
+        HeaderStyle.ShaderProperty(materialEditor, useEmissionMap, "8 ▌启用自发光贴图", HeaderStyle.Base);
         if (useEmissionMap.floatValue > 0.5f)
         {
             EditorGUI.indentLevel++;
@@ -86,6 +116,32 @@ public class CustomToonGUI : ShaderGUI
             materialEditor.ShaderProperty(FindProperty("_EmissionScale", properties), "自发光强度");
             EditorGUI.indentLevel--;
         }
+    }
+
+    // ═══════════════════════════════════════════
+    //  关键字同步
+    // ═══════════════════════════════════════════
+
+    /// <summary>
+    /// 按属性值精确同步 shader 关键字。
+    /// <para>Unity 通常会自动处理 [Toggle] 属性的 keyword，但读档 / 脚本改值后 keyword 可能与属性值不一致，
+    /// 显式同步可避免"参数改了没反应"。</para>
+    /// </summary>
+    private void SyncMaterialKeywords(Material mat)
+    {
+        if (mat == null || mat.shader == null) return;
+
+        void SyncToggle(string prop, string keyword)
+        {
+            if (!mat.HasProperty(prop)) return;
+            if (mat.GetFloat(prop) > 0.5f) mat.EnableKeyword(keyword);
+            else mat.DisableKeyword(keyword);
+        }
+
+        SyncToggle("_ReceiveShadows", "_RECEIVE_SHADOWS");
+        SyncToggle("_UseSoftShadow", "_USESOFTSHADOW");
+        SyncToggle("_UseNormalMap", "_NORMALMAP");
+        SyncToggle("_UseEmissionMap", "_USEEMISSIONMAP");
     }
 
     // ═══════════════════════════════════════════
@@ -241,6 +297,8 @@ public class CustomToonGUI : ShaderGUI
         }
 
         EditorUtility.SetDirty(material);
+        // 读档后按属性值同步 keyword，避免"参数改了没反应"
+        SyncMaterialKeywords(material);
         Debug.Log($"[CustomToonGUI] 存档已加载：{filePath}");
     }
 

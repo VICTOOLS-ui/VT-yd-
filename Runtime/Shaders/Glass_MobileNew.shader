@@ -15,6 +15,7 @@
 //                       Varyings 插值器按需裁剪（切线/副切线/uv 仅 _USENORMALMAP、物体中心屏幕坐标仅 _USEREFRACTION、
 //                       屏幕坐标仅折射/透明、雾因子仅有雾效关键字、移除已废弃的 positionWS）；
 //                       阴影坐标改为顶点阶段计算并插值，省去每像素一次 mat4 变换；ShadowCaster 移除未使用的法线计算。
+// Glass_MobileNew.v3.3 优化折射效果计算，屏幕颜色*基础纹理*基础颜色；高光受基础颜色影响。
 
 Shader "Custom/Glass_MobileNew"
 {
@@ -295,7 +296,7 @@ Shader "Custom/Glass_MobileNew"
                 
                 // 玻璃材质的高光（阴影处保留 10% 高光，避免完全消失）
                 half shadowSpec = lerp(0.061, 1.0, shadowAttenuation);
-                return lightColor * specular * shadowSpec * fresnelBoost;
+                return lightColor * _BaseColor.rgb * specular * shadowSpec * fresnelBoost;
             }
 
             // 计算菲涅尔效果（与Glass_carWindow.shader保持一致）
@@ -556,7 +557,7 @@ Shader "Custom/Glass_MobileNew"
                 half specularLuminance = dot(specular, half3(0.299, 0.587, 0.114));
                 half3 enhancedSpecular = specular * _SpecularStrength;
                 
-                half3 finalColor = glassBaseColor;
+                half3 finalColor = glassBaseColor*baseColor*_BaseColor;
                 // 优化：合并场景颜色和高光增强，减少一次加法运算
                 finalColor += enhancedSpecular;
 

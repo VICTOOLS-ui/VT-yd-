@@ -66,8 +66,8 @@
 
 | 类名 | 类型 | 职责 | 公开 API | 文档章节 |
 |---|---|---|---|---|
-| `VicToolsIconLoader` | 静态类 | PNG 图标加载 + 释放 | `LoadPngIcon` / `Release` / `ReleaseAll` | [§3](#3-victoolsiconloader--png-图标加载助手) |
-| `VicToolsListConfirmWindow` | EditorWindow | 通用【处理列表确认窗口】（非模态，确认后才执行） | `Show` / `Item` / `DynamicState` | [§4](#4-victoolslistconfirmwindow--通用处理列表确认窗口) |
+| `VicToolsIconLoader` | 静态类 | PNG 图标加载 + 释放 | `LoadPngIcon` / `Release` / `ReleaseAll` | [§3](#3. VicToolsIconLoader — PNG 图标加载助手) |
+| `VicToolsListConfirmWindow` | EditorWindow | 通用【处理列表确认窗口】（非模态，确认后才执行） | `Show` / `Item` / `DynamicState` | [§4](#4. VicToolsListConfirmWindow — 通用处理列表确认窗口) |
 
 ---
 
@@ -430,7 +430,11 @@ public class Item
 {
     public string Text { get; }          // 显示文本（一般是资源路径或对象描述）
     public Object Target { get; }        // 可选定位目标；为 null 时不显示【定位】按钮
-    public Item(string text, Object target = null);
+    public Color? TextColor { get; }     // 可选文本颜色；为 null 时用默认色
+    public bool IsReferenced { get; }    // 是否为「被引用」资源（供【添加引用对象（N）】批量操作）
+    public bool IsAlreadyInTarget { get; } // 是否已在目标集合（如资源箱）中
+    public Item(string text, Object target = null, Color? textColor = null,
+        bool isReferenced = false, bool isAlreadyInTarget = false);
 }
 ```
 
@@ -438,8 +442,11 @@ public class Item
 |---|---|---|
 | 纯文本条目 | `new Item("说明文字")` | 只显示文字，无【定位】按钮 |
 | 可定位条目 | `new Item(AssetDatabase.GetAssetPath(asset), asset)` | 显示文字 + 【定位】按钮（Ping 到 Project） |
+| 已在目标集合中的条目 | `new Item(text, asset, null, false, true)` | 该行【添加】按钮**锁定**（置灰不可点），且不计入【添加引用对象（N）】的数量 |
 
 > `Text` 为 null 时会自动回退为空字符串，不会抛异常。
+>
+> `IsAlreadyInTarget` 为 `true` 时：该行【添加】按钮锁定（避免重复添加），该条目也从【添加引用对象（N）】的计数中排除——已在资源箱中的引用对象无需再添加。
 
 ### 4.5 单项添加 —【添加】按钮
 

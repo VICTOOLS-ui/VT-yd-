@@ -143,7 +143,7 @@ public class FurShell_MobileGUI : ShaderGUI
     private void DrawArchiveButtons()
     {
         EditorGUILayout.BeginHorizontal();
-        GUILayout.Label(HeaderStyle.Rich("毛发设置", HeaderStyle.HeaderTitle), EditorStyle.Get.BoldLabelRichStyle);
+        GUILayout.Label(HeaderStyle.Rich("全局设置", HeaderStyle.HeaderTitle), EditorStyle.Get.BoldLabelRichStyle);
         
         // 添加存档按钮
         GUI.backgroundColor = new Color(0.3f, 0.8f, 1.0f); // 蓝色背景
@@ -385,7 +385,7 @@ public class FurShell_MobileGUI : ShaderGUI
 
     private void DrawRenderSettings()
     {
-        EditorGUILayout.LabelField(HeaderStyle.Rich("渲染设置", HeaderStyle.Render), EditorStyle.Get.BoldLabelRichStyle);
+        EditorGUILayout.LabelField(HeaderStyle.Rich("1 ▌渲染设置", HeaderStyle.Render), EditorStyle.Get.BoldLabelRichStyle);
         
         if (useDistanceAtten != null)
             m_MaterialEditor.ShaderProperty(useDistanceAtten, new GUIContent("使用距离衰减",
@@ -400,7 +400,7 @@ public class FurShell_MobileGUI : ShaderGUI
 
     private void DrawBaseProperties()
     {
-        EditorGUILayout.LabelField(HeaderStyle.Rich("基础属性", HeaderStyle.Base), EditorStyle.Get.BoldLabelRichStyle);
+        EditorGUILayout.LabelField(HeaderStyle.Rich("2 ▌基础属性", HeaderStyle.Base), EditorStyle.Get.BoldLabelRichStyle);
         
         if (baseColor != null)
             m_MaterialEditor.ShaderProperty(baseColor, "基础颜色");
@@ -424,7 +424,7 @@ public class FurShell_MobileGUI : ShaderGUI
 
     private void DrawFurProperties()
     {
-        EditorGUILayout.LabelField(HeaderStyle.Rich("毛发属性", HeaderStyle.Base), EditorStyle.Get.BoldLabelRichStyle);
+        EditorGUILayout.LabelField(HeaderStyle.Rich("3 ▌毛发属性", HeaderStyle.Base), EditorStyle.Get.BoldLabelRichStyle);
         
         if (shellAmount != null)
             m_MaterialEditor.ShaderProperty(shellAmount, "毛发层数");
@@ -471,7 +471,7 @@ public class FurShell_MobileGUI : ShaderGUI
     private void DrawWindSettings()
     {
         
-        GUILayout.Label(HeaderStyle.Rich("风力设置", HeaderStyle.Sparkle), EditorStyle.Get.BoldLabelRichStyle);
+        GUILayout.Label(HeaderStyle.Rich("5 ▌风力设置", HeaderStyle.Sparkle), EditorStyle.Get.BoldLabelRichStyle);
 
         // 基础移动（始终生效，不受【使用风力】开关影响）
         // 说明改用属性 tooltip 承载，不再插入额外的 HelpBox 行，避免参数之间出现空白块
@@ -498,11 +498,9 @@ public class FurShell_MobileGUI : ShaderGUI
         }
     }
 
-    /// <summary>
     /// 紧凑绘制 Vector4 属性：单行 label + X/Y/Z/W。
     /// Unity 内置的 Vector4 drawer 控件高度为两行，在材质面板里会表现为参数行下方多出一截空白，
     /// 这里改为手绘单行，保证与其它参数行对齐且中间无空隙。
-    /// </summary>
     private void DrawVector4Compact(MaterialProperty prop, string label, string tooltip)
     {
         if (prop == null) return;
@@ -534,7 +532,7 @@ public class FurShell_MobileGUI : ShaderGUI
         // EditorGUILayout.LabelField(HeaderStyle.Rich("触摸设置", HeaderStyle.Interaction), EditorStyle.Get.BoldLabelRichStyle);
         
         if (useTouch != null)
-            HeaderStyle.ShaderProperty(m_MaterialEditor, useTouch, "使用触摸交互", HeaderStyle.Interaction);
+            HeaderStyle.ShaderProperty(m_MaterialEditor, useTouch, "6 ▌使用触摸交互", HeaderStyle.Interaction);
         
         if (useTouch != null && useTouch.floatValue > 0.5f)
         {
@@ -580,7 +578,7 @@ public class FurShell_MobileGUI : ShaderGUI
             
             EditorGUI.BeginChangeCheck();
             bool currentValue = actualValue > 0.5f;
-            bool newValue = HeaderStyle.Toggle("使用圆锥场风力", currentValue, HeaderStyle.Interaction);
+            bool newValue = HeaderStyle.Toggle("7 ▌使用圆锥场风力", currentValue, HeaderStyle.Interaction);
             
             if (EditorGUI.EndChangeCheck())
             {
@@ -796,7 +794,7 @@ public class FurShell_MobileGUI : ShaderGUI
 
     private void DrawRimLightSettings()
     {
-        EditorGUILayout.LabelField(HeaderStyle.Rich("边缘光（背光轮廓光）", HeaderStyle.Render), EditorStyle.Get.BoldLabelRichStyle);
+        EditorGUILayout.LabelField(HeaderStyle.Rich("4 ▌边缘光（背光轮廓光）", HeaderStyle.Render), EditorStyle.Get.BoldLabelRichStyle);
 
         EditorGUILayout.HelpBox(
             "逆光轮廓模拟：按相机与主光方向的对角幅度计算，相机、毛发与主光成一直线（最逆光）时最强，相机偏离则渐弱。\n" +

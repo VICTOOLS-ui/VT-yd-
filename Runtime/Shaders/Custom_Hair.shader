@@ -1,5 +1,5 @@
 // Custom Hair Shader - URP
-// Kajiya-Kay 各向异性双高光 + Shift Map
+// 各向异性双高光 + Shift Map
 // 双 Pass：Pass1 不透明主体（完整光照）+ Pass2 半透明边缘（简化光照）
 // Custom_Hair 1.2 性能优化：Pass2 简化光照，减少纹理采样和 normalize 调用，头发进入阴影区域保留微小高光
 // Custom_Hair 2.0 使用Ramp贴图作为头发高光渐变的控制（略微提高性能）

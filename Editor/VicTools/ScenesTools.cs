@@ -1,6 +1,7 @@
 ﻿// 【场景工具 v3.7】修复资源箱里的对象加载后变灰、出现同名重复成员、保存后类型/名称/GUID 串位。
 // 【场景工具 v3.8】底部添加（显示、隐藏导航网格）按钮。
-// 【场景工具 v3.9】"添加项目中渲染管线配置文件"确认窗口新增蓝色【添加引用对象（N）】按钮：清单中"被项目引用"（ProjectSettings 引用 / 当前生效）的渲染管线配置标为蓝色，可一键只把项目真正在用的渲染管线配置（含其渲染器数据）加入资源箱。
+// 【场景工具 v3.10】"添加渲染管线配置文件"清单统一检查是否已在资源箱：已在箱内的条目行内【添加】按钮锁定（不可点），
+//   且不计入【添加引用对象（N）】的数量；概要文字同步区分"被项目引用总数"与"可一键添加数"。
 
 using System;
 using UnityEngine;
@@ -164,7 +165,7 @@ public class ResourceBoxRecoveryItem
         // 选中反馈相关变量
         private readonly HashSet<Object> _selectedObjectsInResourceBox = new();
 
-        public ScenesTools(string name, EditorWindow parent) : base("[场景工具 v3.8]", parent)
+        public ScenesTools(string name, EditorWindow parent) : base("[场景工具 v3.10]", parent)
         {
             // 初始化搜索历史记录管理器
             _searchHistoryManager = new SearchHistoryManager("VicTools_ScenesTools");
@@ -1523,6 +1524,17 @@ public class ResourceBoxRecoveryItem
                                             RefreshAvailableFiles();
                                             LoadResourceBox();
                                             RecheckNullObjectsInResourceBox();
+                                            // // ★ 打开前自动预检：发现失效 Prefab 引用时先拦截，
+                                            // //   由【缺失 Prefab 预检】窗口（拦截模式）决定「重新绑定并打开 / 仍然打开 / 取消」。
+                                            // //   没有失效引用时静默放行，行为与原来完全一致。
+                                            // bool blocked = !MissingPrefabSceneGate.TryPrecheckBeforeOpen(
+                                            //     trimmedPath,
+                                            //     () => OpenSceneFromResourceBox(trimmedPath));
+
+                                            // if (!blocked)
+                                            // {
+                                            //     OpenSceneFromResourceBox(trimmedPath);
+                                            // }
                                         }
                                     }
                                 }
@@ -2745,7 +2757,10 @@ public class ResourceBoxRecoveryItem
             {
                 new VicToolsListConfirmWindow.Item(
                     $"主光：{mainGo.name}{sunTag}（{lightTypeText} / 强度 {mainLight.intensity:0.##} / 颜色 {ColorToHexString(mainLight.color)} / 阴影 {(mainLight.shadows == LightShadows.None ? "无" : "有")} / 场景 {mainGo.scene.name}）",
-                    mainGo)
+                    mainGo,
+                    null,
+                    false,
+                    alreadyInBox) // v3.10：已在资源箱 → 行内【添加】按钮锁定
             };
 
             // 待添加列表:只在主光尚未入箱时才有内容 → 单项添加后移除 → 待添加数量递减
@@ -2948,7 +2963,10 @@ public class ResourceBoxRecoveryItem
                 items.Add(new VicToolsListConfirmWindow.Item(
                     $"摄像机：{go.name}（{mainTag}{rtTag}{GetCameraTypeText(cam)} / {stateText} / {depthText} / 场景 {go.scene.name}）" +
                     (inBox ? "（已在资源箱）" : ""),
-                    go));
+                    go,
+                    null,
+                    false,
+                    inBox)); // v3.10：已在资源箱 → 行内【添加】按钮锁定
             }
 
             var summary = BuildCamerasSummary(cameras.Count, pendingCameras.Count, alreadyInBox, scope);
@@ -3106,6 +3124,8 @@ public class ResourceBoxRecoveryItem
         /// 流程：只读扫描 → 公共确认窗口（Vic.Editor.VicToolsListConfirmWindow）列出清单 → 用户确认后才写入资源箱
         /// v3.9 变更：清单中"被项目引用"的条目（① ② 项，及其管线的渲染器数据）标为蓝色，
         ///   确认窗口底部出现【添加引用对象（N）】按钮，可一键只把项目真正在用的渲染管线配置收进资源箱
+        /// v3.10 变更：清单统一检查是否已在资源箱 —— 已在箱内的条目行内【添加】按钮锁定（不可点），
+        ///   且不计入【添加引用对象（N）】的数量；概要区分"被项目引用总数"与"可一键添加数"
         private void AddAllProjectRenderPipelineAssetsToResourceBox()
         {
             // 资产 → 使用状态标签（同一资产被多处引用时合并标签）
@@ -3241,8 +3261,9 @@ public class ResourceBoxRecoveryItem
                 if (isReferenced) referencedCount++;
 
                 var line = $"[{tag}] {display}" + (inBox ? "（已在资源箱）" : "");
+                // v3.10：已在资源箱中的对象 → 行内【添加】按钮锁定，且不计入【添加引用对象（N）】
                 items.Add(new VicToolsListConfirmWindow.Item(line, asset,
-                    isReferenced ? RenderPipelineReferencedTextColor : (Color?)null, isReferenced));
+                    isReferenced ? RenderPipelineReferencedTextColor : (Color?)null, isReferenced, inBox));
             }
 
             // 待添加列表:只含"尚未入箱、批量操作会写入"的候选资产
@@ -3256,7 +3277,8 @@ public class ResourceBoxRecoveryItem
 
             var summary = BuildRenderPipelineSummary(
                 candidates.Count, pendingAssets.Count, pipelineAssetCount, rendererDataCount,
-                disabledCount, alreadyInBox, referencedCount);
+                disabledCount, alreadyInBox, referencedCount,
+                CountReferencedPending(pendingAssets, referencedAssets));
 
             int capturedSkipped = alreadyInBox;
 
@@ -3265,6 +3287,7 @@ public class ResourceBoxRecoveryItem
             // dynamicStateProvider：每次绘制重新求值，概要与【确定添加（N）】实时递减
             // 注：批量写入仍传 candidates 全量，内部二次校验会跳过已单独添加的（不会重复入箱）
             // v3.9：onAddReferenced 非 null → 窗口底部显示蓝色【添加引用对象（N）】按钮
+            // v3.10：按钮计数只统计"尚未入箱"的引用对象（已在箱内的行【添加】按钮已锁定）
             VicToolsListConfirmWindow.Show(
                 "添加渲染管线配置",
                 summary,
@@ -3277,7 +3300,8 @@ public class ResourceBoxRecoveryItem
                 {
                     Summary = BuildRenderPipelineSummary(
                         candidates.Count, pendingAssets.Count, pipelineAssetCount, rendererDataCount,
-                        disabledCount, alreadyInBox, referencedCount),
+                        disabledCount, alreadyInBox, referencedCount,
+                        CountReferencedPending(pendingAssets, referencedAssets)),
                     ConfirmButtonText = $"确定添加（{pendingAssets.Count}）",
                     ConfirmDisabled = pendingAssets.Count <= 0,
                 },
@@ -3285,15 +3309,40 @@ public class ResourceBoxRecoveryItem
                 onAddReferenced: objs => AddReferencedRenderPipelineConfigsToResourceBox(objs, pendingAssets));
         }
 
+        /// 统计"被项目引用且尚未入箱（仍在待添加列表中）"的渲染管线配置数量
+        /// <remarks>
+        /// 与确认窗口【添加引用对象（N）】按钮的计数口径保持一致：
+        /// 已在资源箱中的引用对象不计入（其行内【添加】按钮已锁定，无需重复添加）。
+        /// 待添加列表在单项添加/一键添加后会递减，故每次绘制重新统计。
+        /// </remarks>
+        private static int CountReferencedPending(List<Object> pendingList, HashSet<Object> referencedAssets)
+        {
+            if (pendingList == null || referencedAssets == null) return 0;
+            int count = 0;
+            foreach (var asset in pendingList)
+            {
+                if (!asset) continue;
+                if (referencedAssets.Contains(asset)) count++;
+            }
+            return count;
+        }
+
         /// 组装"添加渲染管线配置"确认窗口的概要文字
         /// <remarks>单项添加会移除待添加列表内容,故每次绘制重新调用以保持数量准确。</remarks>
         private static string BuildRenderPipelineSummary(
             int totalCount, int pendingCount, int pipelineAssetCount, int rendererDataCount,
-            int disabledCount, int skippedCount, int referencedCount)
+            int disabledCount, int skippedCount, int referencedCount, int referencedPendingCount)
         {
             var s = $"渲染管线配置：{totalCount} 个" +
                     $"\n管线资产 {pipelineAssetCount} 个 / 渲染器数据 {rendererDataCount} 个";
-            if (referencedCount > 0) s += $"\n被项目引用（可一键添加）：{referencedCount} 个";
+            if (referencedCount > 0)
+            {
+                s += $"\n被项目引用：{referencedCount} 个";
+                // 只统计尚未入箱的引用对象，与【添加引用对象（N）】按钮计数一致
+                s += referencedPendingCount > 0
+                    ? $"（可一键添加：{referencedPendingCount} 个）"
+                    : "（已全部在资源箱，无需新增）";
+            }
             if (disabledCount > 0) s += $"\n未启用：{disabledCount} 个";
             if (skippedCount > 0) s += $"\n已在资源箱（跳过）：{skippedCount} 个";
             if (pendingCount <= 0) s += "\n全部已在资源箱，无需新增";
@@ -5880,6 +5929,21 @@ public class ResourceBoxRecoveryItem
                     mainWindow.Repaint();
                 }
             }
+        }
+
+        /// 资源箱打开场景的统一入口（打开场景 + 刷新资源箱）。
+        /// <remarks>
+        /// 【缺失 Prefab 预检】在打开场景前拦截时，用户在预检窗口点【仍然打开场景】/【重新绑定并打开场景】
+        /// 会回调到这里，完成真正的打开动作，避免两处重复写打开逻辑。
+        /// </remarks>
+        private void OpenSceneFromResourceBox(string scenePath)
+        {
+            if (string.IsNullOrEmpty(scenePath)) return;
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scenePath);
+            //刷新→
+            RefreshAvailableFiles();
+            LoadResourceBox();
+            RecheckNullObjectsInResourceBox();
         }
 
         /// 重新检查资源箱中的null对象，尝试在当前场景中重新加载它们

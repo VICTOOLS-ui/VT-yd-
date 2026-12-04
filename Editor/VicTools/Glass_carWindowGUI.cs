@@ -3,6 +3,23 @@
 // Glass_carWindowGUIv1.1 修复Glass_MobileNew.shader的读档排序错误问题
 // Glass_carWindowGUIv2.0 添加预设列表菜单，读档使用下拉菜单模式
 // Glass_carWindowGUIv2.1 添加风动方向参数存档、读档记录
+// Glass_carWindowGUIv2.2 修复读档 / 预设读档时「渲染模式」不生效与状态错乱：
+//                      ① material.SetFloat 不会触发 [KeywordEnum] 的 keyword 同步
+//                         → SyncShaderKeywords 里显式同步 _RENDERMODE_TRANSPARENT/_RENDERMODE_OPAQUE；
+//                      ② 读档后补调 ApplyRenderMode，统一 blend/ZWrite/RenderType tag；
+//                      ③ ApplyRenderMode 的 Transparent 分支复位 _ZWrite（此前被注释，导致
+//                         Opaque→Transparent 切换后透明物体仍写深度）；
+//                      ④ 存档数值改用不变区域（InvariantCulture）读写，避免区域设置导致的解析错乱。
+// Glass_carWindowGUIv2.3 渲染模式切换不再重置渲染队列：
+//                      切到 Opaque 时保持用户现有的 RenderQueue 不变；
+//                      切到 Transparent 时同样保持，仅当队列仍停留在"不透明区间"
+//                      （旧 Opaque 模式遗留值）才复位为 Transparent+10，避免透明物体
+//                      跑到不透明阶段绘制。
+// Glass_carWindowGUIv2.4 读档不再取消用户设置的深度写入：
+//                      _ZWrite 一直有写入存档（Float 属性），但读档后被 ApplyRenderMode
+//                      强制覆盖（Opaque→1 / Transparent→0），导致每次读档都被清掉。
+//                      现改为读档走 syncZWrite=false，忠实还原存档值；
+//                      仅 GUI 手动切渲染模式时才规范化 _ZWrite。
 
 using UnityEngine;
 using UnityEditor;
@@ -295,7 +312,6 @@ public class Glass_carWindowGUI : ShaderGUI
         GUILayout.Label(HeaderStyle.Rich("2 ▌高光 (Specular)", HeaderStyle.Lighting), EditorStyle.Get.BoldLabelRichStyle);
         m_MaterialEditor.RangeProperty(smoothness, "光滑度");
         m_MaterialEditor.RangeProperty(specularStrength, "高光强度");
-        
         // Glass_MobileNew独有参数
         if (sceneBlurStrength != null)
         {
@@ -487,9 +503,10 @@ public class Glass_carWindowGUI : ShaderGUI
         // 插入顶点风动位移后，原 5/6 → 6/7
         string sectionNumber = (useRefraction != null) ? "7" : "6";
         GUILayout.Label(HeaderStyle.Rich($"{sectionNumber} ▌菲涅尔 (Fresnel)", HeaderStyle.Fresnel), EditorStyle.Get.BoldLabelRichStyle);
-        m_MaterialEditor.RangeProperty(fresnelPower, "全局强度");
-        m_MaterialEditor.RangeProperty(fresnelBias, "中心偏移");
-        m_MaterialEditor.RangeProperty(fresnelScale, "边缘缩放");
+        EditorGUILayout.HelpBox("菲涅尔 = 基础强度 + 边缘强度 × (1 - N·V)^菲涅尔指数\n· 菲涅尔指数：越大，过渡越锐利（越集中在边缘）\n· 基础强度：正对玻璃时的菲涅尔下限\n· 边缘强度：掠射边缘处菲涅尔的增量", MessageType.Info);
+        m_MaterialEditor.RangeProperty(fresnelPower, "菲涅尔指数");
+        m_MaterialEditor.RangeProperty(fresnelBias, "基础强度");
+        m_MaterialEditor.RangeProperty(fresnelScale, "边缘强度");
 
     }
 
@@ -561,7 +578,7 @@ public class Glass_carWindowGUI : ShaderGUI
     private void DrawRenderSettings()
     {
         // 章节编号：插入自发光后，原 8 → 9 (有折射时 10)
-        string sectionNumber = (useRefraction != null) ? "10" : "9";
+        string sectionNumber = (useRefraction != null) ? "9" : "9";
         GUILayout.Label(HeaderStyle.Rich($"{sectionNumber} ▌渲染设置 (Render Settings)", HeaderStyle.Render), EditorStyle.Get.BoldLabelRichStyle);
         
         // Glass_MobileNew 渲染模式切换
@@ -575,7 +592,8 @@ public class Glass_carWindowGUI : ShaderGUI
                 {
                     Material mat = obj as Material;
                     if (mat == null) continue;
-                    ApplyRenderMode(mat);
+                    // 手动切模式：规范化深度写入（Opaque=1 / Transparent=0）
+                    ApplyRenderMode(mat, true);
                 }
             }
         }
@@ -598,8 +616,11 @@ public class Glass_carWindowGUI : ShaderGUI
         m_MaterialEditor.DoubleSidedGIField();
     }
 
-    /// 根据 _RenderMode 设置混合模式、ZWrite、RenderQueue 和 Keywords
-    private static void ApplyRenderMode(Material material)
+    /// 根据 _RenderMode 设置混合模式、ZWrite、RenderType tag 和 Keywords
+    /// syncZWrite：
+    ///   true  —— 规范化深度写入（Opaque=1 / Transparent=0），用于 GUI 手动切模式；
+    ///   false —— 不修改 _ZWrite，忠实还原存档中的值，用于读档 / 预设读档。
+    private static void ApplyRenderMode(Material material, bool syncZWrite = true)
     {
         if (!material.HasProperty("_RenderMode")) return;
         
@@ -609,8 +630,10 @@ public class Glass_carWindowGUI : ShaderGUI
         {
             material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
             material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.Zero);
-            material.SetFloat("_ZWrite", 1);
-            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
+            // 切模式时规范化深度写入；读档时（syncZWrite=false）保留存档里的用户设置
+            if (syncZWrite) material.SetFloat("_ZWrite", 1);
+            // 不修改 renderQueue：保持用户现有的渲染队列设置不变（GUI 里的 RenderQueueField
+            // 由用户自行控制，切模式不应把队列重置回 Geometry）。
             material.SetOverrideTag("RenderType", "Opaque");
             material.EnableKeyword("_RENDERMODE_OPAQUE");
             material.DisableKeyword("_RENDERMODE_TRANSPARENT");
@@ -626,11 +649,34 @@ public class Glass_carWindowGUI : ShaderGUI
         {
             material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
             material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            // material.SetFloat("_ZWrite", 0);
-            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 10;
+            // 切模式时复位 _ZWrite：Opaque 分支会把 _ZWrite 设为 1，
+            // 若此处不复位，切回透明后透明物体会继续写深度，破坏透明排序。
+            // 读档时（syncZWrite=false）保留存档里的用户设置。
+            if (syncZWrite) material.SetFloat("_ZWrite", 0);
+            // 队列同样保持用户设置；仅当队列还停留在"不透明区间"（旧 Opaque 模式遗留）时才复位，
+            // 避免透明物体留在 Geometry 队列、跑到不透明阶段绘制。
+            SyncRenderQueueForTransparent(material);
             material.SetOverrideTag("RenderType", "Transparent");
             material.EnableKeyword("_RENDERMODE_TRANSPARENT");
             material.DisableKeyword("_RENDERMODE_OPAQUE");
+        }
+    }
+
+    /// 渲染队列处理（Transparent 模式专用）
+    /// 原则：渲染队列完全由用户的 RenderQueueField 控制，切模式不重置。
+    /// 例外：队列仍停留在"不透明区间"（Geometry 2000 ~ Transparent 3000 之间）时，
+    /// 说明它是从旧 Opaque 模式遗留 / 被早期版本写死的值，此时透明物体会跑到不透明阶段
+    /// 绘制（不参与透明排序、blend 仍带 alpha），属于错误状态，必须复位为 Transparent+10。
+    /// 其余情况（用户在透明队列或更早的自定义队列）一律保持不变。
+    private static void SyncRenderQueueForTransparent(Material material)
+    {
+        int queue = material.renderQueue;
+        int geometry = (int)UnityEngine.Rendering.RenderQueue.Geometry;
+        int transparent = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+
+        if (queue >= geometry && queue < transparent)
+        {
+            material.renderQueue = transparent + 10;
         }
     }
 
@@ -741,7 +787,9 @@ public class Glass_carWindowGUI : ShaderGUI
                     
                 case ShaderUtil.ShaderPropertyType.Float:
                 case ShaderUtil.ShaderPropertyType.Range:
-                    sb.Append(material.GetFloat(propertyName).ToString());
+                    // 用不变区域（InvariantCulture）输出小数，避免逗号小数点的区域设置写出 "0,5"，
+                    // 导致读档端按 ',' 拆行时把一个数值拆成两段而解析错乱。
+                    sb.Append(material.GetFloat(propertyName).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
                     break;
                     
                 case ShaderUtil.ShaderPropertyType.TexEnv:
@@ -937,7 +985,8 @@ public class Glass_carWindowGUI : ShaderGUI
                     float[] values = new float[4];
                     for (int i = 0; i < 4; i++)
                     {
-                        float.TryParse(parts[i].Trim(), out values[i]);
+                        float.TryParse(parts[i].Trim(), System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out values[i]);
                     }
                     
                     // 根据 MaterialProperty.type 区分 Vector 和 Color，避免误用 SetColor
@@ -964,8 +1013,9 @@ public class Glass_carWindowGUI : ShaderGUI
             }
             else
             {
-                // Float类型
-                if (float.TryParse(valueStr, out float floatValue))
+                // Float类型（用不变区域解析，与存档写入端保持一致）
+                if (float.TryParse(valueStr, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out float floatValue))
                 {
                     material.SetFloat(propertyName, floatValue);
                 }
@@ -980,7 +1030,15 @@ public class Glass_carWindowGUI : ShaderGUI
             Debug.LogWarning("[Glass_carWindowGUI] 读档时部分纹理资源不存在:\n" + string.Join("\n", missingTextures));
         }
         
-        // 同步 shader_feature toggle 对应的 keyword
+        // 读档后必须先按 _RenderMode 重建渲染状态（blend / ZWrite / queue / RenderType tag / keyword），
+        // 再同步其余 shader_feature keyword：
+        //   · material.SetFloat("_RenderMode", ...) 不会触发 [KeywordEnum] 的 keyword 同步；
+        //   · JSON 里同时存了 _SrcBlend/_DstBlend/_ZWrite，可能与本次 _RenderMode 不自洽，
+        //     必须由 _RenderMode 重新派生一次，否则会出现 blend 与 shader 分支打架的错乱状态。
+        // ApplyRenderMode 内部会在 Opaque 模式下关闭折射，因此必须排在参数解析之后。
+        // syncZWrite=false：_ZWrite 已在上面的参数解析中按存档还原，此处不得再覆盖，
+        // 否则用户手动设置的深度写入会在每次读档后被强制清零 / 置一。
+        ApplyRenderMode(material, false);
         SyncShaderKeywords(material);
         
         EditorUtility.SetDirty(material);
@@ -1023,7 +1081,8 @@ public class Glass_carWindowGUI : ShaderGUI
         float[] result = new float[parts.Length];
         for (int i = 0; i < parts.Length; i++)
         {
-            float.TryParse(parts[i].Trim(), out result[i]);
+            float.TryParse(parts[i].Trim(), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out result[i]);
         }
         return result;
     }
@@ -1057,10 +1116,23 @@ public class Glass_carWindowGUI : ShaderGUI
                 material.DisableKeyword(pair.Value);
         }
 
-        // 注意：不在此处调用 ApplyRenderMode，避免读档 / 重置路径覆盖用户自定义的
-        // material.renderQueue / _ZWrite / SetOverrideTag("RenderType")。
-        // ApplyRenderMode 仅在 DrawRenderSettings 的 _RenderMode toggle 改变时被调用（手动切模式场景）。
-        // _RENDERMODE_TRANSPARENT / _RENDERMODE_OPAQUE keywords 仍会通过 [KeywordEnum] 自动同步。
+        // 渲染模式：_RenderMode 与 _RENDERMODE_* keyword 必须成对存在。
+        // 读档走的是 material.SetFloat()，属于底层 API，只改数值、不会触发 [KeywordEnum]
+        // 的自动 keyword 同步（只有 GUI 绘制路径才会同步），因此这里必须显式补一次，
+        // 否则会出现「_RenderMode 数值已更新、但 shader 编译分支仍是旧模式」的状态错乱。
+        if (material.HasProperty("_RenderMode"))
+        {
+            if (material.GetFloat("_RenderMode") > 0.5f)
+            {
+                material.EnableKeyword("_RENDERMODE_OPAQUE");
+                material.DisableKeyword("_RENDERMODE_TRANSPARENT");
+            }
+            else
+            {
+                material.EnableKeyword("_RENDERMODE_TRANSPARENT");
+                material.DisableKeyword("_RENDERMODE_OPAQUE");
+            }
+        }
     }
 
     /// 重置材质参数为默认值（使用Default存档或shader默认值）
@@ -1124,7 +1196,8 @@ public class Glass_carWindowGUI : ShaderGUI
                             break;
                         case ShaderUtil.ShaderPropertyType.Float:
                         case ShaderUtil.ShaderPropertyType.Range:
-                            sb.Append(tempMaterial.GetFloat(propertyName).ToString());
+                            // 同上：使用不变区域输出，保证 Default 存档跨机器可读
+                            sb.Append(tempMaterial.GetFloat(propertyName).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
                             break;
                         case ShaderUtil.ShaderPropertyType.TexEnv:
                             sb.Append("{\"path\": \"\", \"tiling\": [1, 1], \"offset\": [0, 0]}");

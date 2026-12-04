@@ -1168,9 +1168,10 @@ namespace VicTools
             foreach (var row in rows)
             {
                 bool sceneReferenced = !string.IsNullOrEmpty(row.path) && sceneDependencyPaths.Contains(row.path);
+                bool inResourceBox = row.asset && IsAssetInResourceBox(row.asset);
                 items.Add(new VicToolsListConfirmWindow.Item(BuildResourceRowText(row), row.asset,
-                    sceneReferenced ? SceneReferencedTextColor : (Color?)null, sceneReferenced));
-                if (row.asset && !IsAssetInResourceBox(row.asset)) pendingAssets.Add(row.asset);
+                    sceneReferenced ? SceneReferencedTextColor : (Color?)null, sceneReferenced, inResourceBox));
+                if (row.asset && !inResourceBox) pendingAssets.Add(row.asset);
             }
 
             // 共用窗口（Vic.Editor.VicToolsListConfirmWindow）：非模态，用户确认后才写入资源箱

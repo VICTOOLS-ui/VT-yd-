@@ -214,6 +214,29 @@ namespace VicTools
             searchHistory.Clear();
             SaveSearchHistory();
         }
+
+        /// 弹出确认对话框，确认后才清除历史记录
+        ///
+        /// 历史记录清除后无法恢复，因此所有 UI 入口都应走这里，
+        /// 而 ClearSearchHistory() 保持为纯粹的清理逻辑，便于非交互场景调用。
+        /// <returns>用户确认并已清除返回 true，取消或本就为空返回 false</returns>
+        private bool ConfirmAndClearSearchHistory()
+        {
+            if (searchHistory.Count == 0)
+                return false;
+
+            bool confirmed = EditorUtility.DisplayDialog(
+                "删除搜索历史",
+                $"确定要删除全部 {searchHistory.Count} 条搜索历史吗？\n此操作不可撤销。",
+                "删除",
+                "取消");
+
+            if (!confirmed)
+                return false;
+
+            ClearSearchHistory();
+            return true;
+        }
         
         /// 将指定的历史记录项移到最前面
         /// 
@@ -259,7 +282,7 @@ namespace VicTools
         /// 
         /// 交互逻辑：
         /// - 选择历史记录：更新搜索文本并移动记录到最前面
-        /// - 选择删除历史：清除所有历史记录
+        /// - 选择删除历史：弹出确认对话框，确认后清除所有历史记录
         /// - 支持回调：允许外部脚本响应选择事件
         /// 
         /// 布局特点：
@@ -294,9 +317,10 @@ namespace VicTools
                     // 检查是否选择了删除历史选项（最后一项）
                     if (selectedIndex == searchHistory.Count + 1)
                     {
-                        // 删除历史记录
-                        ClearSearchHistory();
-                        Debug.Log("已清除搜史记录");
+                        // 删除历史记录（需要二次确认）
+                        int historyCount = searchHistory.Count;
+                        if (ConfirmAndClearSearchHistory())
+                            Debug.Log($"已清除 {historyCount} 条搜索历史记录");
                     }
                     else
                     {
@@ -345,7 +369,7 @@ namespace VicTools
                 GUILayout.FlexibleSpace(); // 添加弹性空间将按钮推到右边
                 if (GUILayout.Button(buttonText, style ?? GUI.skin.button, GUILayout.Width(110)))
                 {
-                    ClearSearchHistory();
+                    ConfirmAndClearSearchHistory();
                 }
                 EditorGUILayout.EndHorizontal();
             }
@@ -354,7 +378,7 @@ namespace VicTools
                 // 默认左对齐布局
                 if (GUILayout.Button(buttonText, style ?? GUI.skin.button, GUILayout.Width(110)))
                 {
-                    ClearSearchHistory();
+                    ConfirmAndClearSearchHistory();
                 }
             }
         }

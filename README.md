@@ -1,4 +1,4 @@
-**VicTools (YD) - Unity 编辑器工具集**
+# **VicTools (YD) - Unity 编辑器工具集**
 
 ## 概述
 
@@ -11,9 +11,21 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 ---
 
+### v 3.0.4
+
+- 【场景工具 v3.10】\"添加渲染管线配置文件\"清单统一检查是否已在资源箱：已在箱内的条目行内【添加】按钮锁定（不可点）。
+
+- [Shader:URP] CustomToon 1.6 添加优化软阴影（对齐 PBR_Mobile_NEW 的 _UseSoftShadow / _Softness）：添加阴影透明度控制参数。
+
+  ![image-20261204143943913](./Documentation~/README.assets/image-20261204143943913.png)
+
+---
+
 ### v 3.0.3
 
-- [Shader:URP] FurShell 2.2 “光影遮蔽”参数优化，削减“光影遮蔽”对底层毛发模型的暗度影响。",
+- [Shader:URP] Glass_carWindow 1.6 修复透明区域高光被\"过渡\"成透明：底色与高光分离，高光不再乘玻璃本体 alpha；同时减弱高光对菲涅尔的依赖（原 (fresnel+0.1) 在正对视角只剩 10%）。
+- [Shader:URP] Glass_carWindow 1.5 修复三个菲涅尔参数（菲涅尔指数/基础强度/边缘强度）滑动无效果。
+- [Shader:URP] FurShell 2.2 “光影遮蔽”参数优化，削减“光影遮蔽”对底层毛发模型的暗度影响。
 - 【场景工具 v3.9】“添加项目中渲染管线配置文件”确认窗口新增蓝色【添加引用对象（N）】按钮：清单中“被项目引用”（ProjectSettings 引用 / 当前生效）的渲染管线配置标为蓝色，可一键只把项目真正在用的渲染管线配置（含其渲染器数据）加入资源箱。
 
 ---
@@ -55,11 +67,11 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 ### v 2.13.3
 
-- [Material:URP] FurShell 2.0 添加(明暗交界线软硬)、(阴影亮度)与(整体亮度)参数。
+- [Shader:URP] FurShell 2.0 添加(明暗交界线软硬)、(阴影亮度)与(整体亮度)参数。
 
   ![20261028-085109](./Documentation~/README.assets/20261028-085109.jpg) 
 
-- [Material:URP] Custom_Ocean 3.1 新增海面波涛：Gerstner 顶点位移，添加浪尖浪花效果相关参数，添加接收阴影功能选项。
+- [Shader:URP] Custom_Ocean 3.1 新增海面波涛：Gerstner 顶点位移，添加浪尖浪花效果相关参数，添加接收阴影功能选项。
 
 - 【场景工具 v3.4】资源箱列表 <...> 类型标签区分场景对象 / 预制体资产 / 预制体实例 / Project 资产，根据分类优化类型排序。
 
@@ -79,6 +91,8 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 ### v 2.13.2
 
+- [Shader:URP] Glass_carWindow 1.5 修复三个菲涅尔参数（菲涅尔指数/基础强度/边缘强度）滑动无效果。
+- [Edit] [缺失 Prefab 预检]菜单，用于场景引用的源 Prefab 失效（guid 漂移、资源被删、源模型重导出导致内部 fileID 失效）检测与修复。
 - PBR_Mobile7.4 禁用Compute Buffer自定义灯光系统。
 - 【VT】优化所有材质预设目录结构，避免项目显示不必要内容。
 - 【场景工具 v3.2】修复资源箱【同名同类型灰色对象】产生逻辑。
@@ -89,7 +103,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 ### v 2.13.1
 
 - [Tools] SpotLightVolume v7.3 半透明渲染 overdraw 优化 + ZTest 可配置（推荐 LEqual 整体更轻量，次选 Disabled）。
-- [Material:URP] PBR_Mobile_NEW9.0 移除自定义 ComputeBuffer 点光/聚光系统，改为接收 Unity 实时附加光源（点光/聚光）照明，排除阴影影响（不采样附加光 shadow map）。
+- [Shader:URP] PBR_Mobile_NEW9.0 移除自定义 ComputeBuffer 点光/聚光系统，改为接收 Unity 实时附加光源（点光/聚光）照明，排除阴影影响（不采样附加光 shadow map）。
 
 ---
 
@@ -107,21 +121,21 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 ### v 2.12.8
 
-- [Material:URP] FurShell 1.9 完善边缘光算法，优化毛发逆光效果表现。
+- [Shader:URP] FurShell 1.9 完善边缘光算法，优化毛发逆光效果表现。
 
   ![cat-fur8_1.9](./Documentation~/README.assets/cat-fur8_1.9.gif) 
 
-- [Material:URP] PBR_Mobile_NEW8.7 排除部分移动端 GPU 驱动对「[loop]/[unroll] + continue」组合支持不完善，存在跨平台稳定性风险。
+- [Shader:URP] PBR_Mobile_NEW8.7 排除部分移动端 GPU 驱动对「[loop]/[unroll] + continue」组合支持不完善，存在跨平台稳定性风险。
 - 【场景工具 v2.34】添加资源箱存档目录打开按钮。
 
 ---
 
 ### v 2.12.7
 
-- [Material:URP] PBR_Mobile_NEW8.6 添加反射贴图水平旋转偏移、水平镜像选项参数。
-- [Material:URP] Texture 1.6 修复 Cutout + PreZ 环境下透贴像素显示为不透明的 bug。
-- [Material:URP] TextureGaussianBlur_HLSL v2.0 添加模糊蒙版控制。
-- [Material:URP] FurShell 1.8 优化边缘光透光，减弱模型中间部分边缘光，添加边缘光相关参数。
+- [Shader:URP] PBR_Mobile_NEW8.6 添加反射贴图水平旋转偏移、水平镜像选项参数。
+- [Shader:URP] Texture 1.6 修复 Cutout + PreZ 环境下透贴像素显示为不透明的 bug。
+- [Shader:URP] TextureGaussianBlur_HLSL v2.0 添加模糊蒙版控制。
+- [Shader:URP] FurShell 1.8 优化边缘光透光，减弱模型中间部分边缘光，添加边缘光相关参数。
 - [Tools] Compute Buffer Tool v4.4 修复合享材质剔除 / 添加 材质灯光选项不生效。
 
 ---
@@ -134,11 +148,11 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - [Tools] Compute Buffer Tool v4.2 材质按钮自动识别选中内容 - 选中灯光时按钮切换为“添加/剔除点灯·射灯”，其余情况仍为材质增删；最高支持8盏点灯、2盏聚光灯。
 
-- [Material:URP] CustomParticle 1.3 修改主纹理键名统一_BaseMap。
+- [Shader:URP] CustomParticle 1.3 修改主纹理键名统一_BaseMap。
 
-- [Material:URP] Custom_Ocean 2.0 性能优化重构（渲染结果与原版保持一致，无可察觉差异）。
+- [Shader:URP] Custom_Ocean 2.0 性能优化重构（渲染结果与原版保持一致，无可察觉差异）。
 
-- [Material:URP] PBR_Mobile_NEW8.6 添加反射贴图水平旋转偏移、水平镜像选项参数。
+- [Shader:URP] PBR_Mobile_NEW8.6 添加反射贴图水平旋转偏移、水平镜像选项参数。
 
   ![PBR_Mobile_NEW8.6](./Documentation~/README.assets/PBR_Mobile_NEW8.6.gif) 
 
@@ -148,23 +162,23 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 ### v 2.12.5
 
-- 【新】[Material:URP] Custom_Ocean 1.7 海面材质，ForwardLit Pass 接入 URP 雾，处理方式对齐 PBR_Mobile_NEW：multi_compile_fog + 顶点 ComputeFogFactor 存入 Varyings.fogFactor + 片元末尾 MixFog，不新增任何雾参数。
+- 【新】[Shader:URP] Custom_Ocean 1.7 海面材质，ForwardLit Pass 接入 URP 雾，处理方式对齐 PBR_Mobile_NEW：multi_compile_fog + 顶点 ComputeFogFactor 存入 Varyings.fogFactor + 片元末尾 MixFog，不新增任何雾参数。
 
   ![ocean1](./Documentation~/README.assets/ocean1.gif) 
 
 - [Tools] Compute Buffer Tool v3.7 修复自定义灯光模拟工具管理器修改保存机制。
 
-- [Material:URP] Glass_MobileNew.v3.2 性能重构（渲染结果不变）：移除无用的 _SHADOWS_SOFT 变体（ForwardLit 变体数减半）。
+- [Shader:URP] Glass_MobileNew.v3.2 性能重构（渲染结果不变）：移除无用的 _SHADOWS_SOFT 变体（ForwardLit 变体数减半）。
 
 ---
 
 ### v 2.12.4
 
 - [Edit] RoadScroll v2.6 修复 ESC 选中脚本对象功能在 roadSegment 包含子对象时失效。
-- [Material:URP] TransCutout3.0 透明计算统一移至 DepthOnly pass，v3.0 关键改版（基于PreZ）。
-- [Material:URP] PBR_Mobile_NEW8.4 PBR 粗糙度钳制对齐 URP 标准：perceptualRoughness 允许到 0（不再硬钳 0.01）。
-- [Material:URP] PBR_Mobile_Trans8.0 继承 PBR_Mobile_NEW8.4：替换高光算法为GGX（ARM Siggraph 2015 移动优化版，D*V*F合并近似）。
-- [Material:URP] Glass_MobileNew.v3.1 添加法线贴图交错游走，实现波浪起伏效果，修复法线强度参数影响反射图错位。
+- [Shader:URP] TransCutout3.0 透明计算统一移至 DepthOnly pass，v3.0 关键改版（基于PreZ）。
+- [Shader:URP] PBR_Mobile_NEW8.4 PBR 粗糙度钳制对齐 URP 标准：perceptualRoughness 允许到 0（不再硬钳 0.01）。
+- [Shader:URP] PBR_Mobile_Trans8.0 继承 PBR_Mobile_NEW8.4：替换高光算法为GGX（ARM Siggraph 2015 移动优化版，D*V*F合并近似）。
+- [Shader:URP] Glass_MobileNew.v3.1 添加法线贴图交错游走，实现波浪起伏效果，修复法线强度参数影响反射图错位。
 
 ---
 
@@ -410,17 +424,17 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - OutlineZOffset1.3 优化轮廓描边算法。
 
-  ![image-20260512104841829](./Documentation~/README.assets/image-20260512104841829.png)
+  ![image-20260512104841829](./Documentation~/README.assets/image-20260512104841829.png) 
 
 - Custom_Hair 2.1 添加【各向异性高光】选项控制是否计算高光。
 
 - SmoothMeshNormal_1.4 添加<创建描边模型>按钮，自动克隆 _OL 描边对象并生成平滑网格，添加描边材质预置接口。
 
-  ![image-20260509145733710](./Documentation~/README.assets/image-20260509145733710.png)
+  ![image-20260509145733710](./Documentation~/README.assets/image-20260509145733710.png) 
 
 - 【场景工具 v2.20】添加晶格对象快速选择按钮，按住Ctrl点击可以同时选中物体与晶格对象。
 
-  ![image-20260511155342859](./Documentation~/README.assets/image-20260511155342859.png)
+  ![image-20260511155342859](./Documentation~/README.assets/image-20260511155342859.png) 
 
 - LatticeModifier 2.11 修复 Undo 操作可能导致 Renderer 上的 Mesh 引用被恢复为 originalMesh 或 null。
 
@@ -432,7 +446,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - Grass 1.7 添加草体透贴纹理参数（支持公告板），UV使用两段草体高度平展，适用于1~2段草体，添加剔除方式选项。
 
-  ![image-20260512105312233](./Documentation~/README.assets/image-20260512105312233.png)
+  ![image-20260512105312233](./Documentation~/README.assets/image-20260512105312233.png) 
 
 ---
 
@@ -442,15 +456,15 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - CustomToon 1.4(2D卡通材质) 添加【明暗对比】参数【自身阴影】选项；优化自身阴影过暗受环境光影响。
 
-  ![image-20260507110351071](./Documentation~/README.assets/image-20260507110351071.png)
+  ![image-20260507110351071](./Documentation~/README.assets/image-20260507110351071.png) 
 
 - CustomHair 2.0(头发材质) 改进使用Ramp渐变贴图作为头发高光渐变的控制（略微提高性能）。
 
-  ![image-20260507110543705](./Documentation~/README.assets/image-20260507110543705.png)
+  ![image-20260507110543705](./Documentation~/README.assets/image-20260507110543705.png) 
 
 - LatticeModifier 2.10 添加【扩展选择】按钮，可以扩展选择表面晶格控制点，优化控制点选择逻辑；添加【创建快照】功能按钮。
 
-  ![image-20260507110308540](./Documentation~/README.assets/image-20260507110308540.png)
+  ![image-20260507110308540](./Documentation~/README.assets/image-20260507110308540.png) 
 
 - 【场景工具 v2.19】 修复丢失对象删除出现的Bug。
 
@@ -460,17 +474,17 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - 【场景工具 v2.18】资源箱添加【按类型排序】按钮，对现有资源按类型排列，新增对象会自动按类型排列。
 
-  ![image-20260429144215583](./Documentation~/README.assets/image-20260429144215583.png)
+  ![image-20260429144215583](./Documentation~/README.assets/image-20260429144215583.png) 
 
 - 新增 [Material] 菜单，快速创建Custom Shader材质球。
 
-  ![image-20260429144142367](./Documentation~/README.assets/image-20260429144142367.png)
+  ![image-20260429144142367](./Documentation~/README.assets/image-20260429144142367.png) 
 
-  ![image-20260429144142367](./Documentation~/README.assets/MaterialMenu.gif)
+  ![image-20260429144142367](./Documentation~/README.assets/MaterialMenu.gif) 
 
 - [Tools] 菜单添加（晶格控制器、混合变形控制、主材质自发光闪烁、旋转动画控制）组件工具快速创建。
 
-  ![image-20260429141704471](./Documentation~/README.assets/image-20260429141704471.png)
+  ![image-20260429141704471](./Documentation~/README.assets/image-20260429141704471.png) 
 
 - Texture 1.3 不再依赖 DepthOnlyPass.hlsl，改为自己实现的轻量 pass，CBUFFER 用 _MainTex_ST 保持一致。
 
@@ -482,7 +496,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - Grass 1.0 添加自定义草地生成材质，支持纹理通道控制生长长度。
 
-  ![image-20260421174921063](./Documentation~/README.assets/Grass1.gif)
+  ![image-20260421174921063](./Documentation~/README.assets/Grass1.gif) 
 
 - LatticeModifier 2.7 安全 Mesh 销毁机制，只销毁 _LatticeDeform 变形副本，防止共享 Mesh 资源被误删导致模型消失。
 
@@ -508,7 +522,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - BlendShapeAnimator v1.7 - 添加 SkinnedMeshRenderer 包围盒扩展，防止轴心偏移导致视锥剔除（修复轴心偏移问题）
 
-  ![image-20260417170533616](./Documentation~/README.assets/image-20260417170533616.png)
+  ![image-20260417170533616](./Documentation~/README.assets/image-20260417170533616.png) 
 
 ---
 
@@ -521,19 +535,19 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
   ![image-20260409120239525](./Documentation~/README.assets/image-20260409120239525.png)
   ![image-20260409155344198](./Documentation~/README.assets/image-20260409155344198.png)
 
-  ![image-20260409142034847](./Documentation~/README.assets/image-20260409142034847.png)
+  ![image-20260409142034847](./Documentation~/README.assets/image-20260409142034847.png) 
 
 - FurShell v1.6 添加法线纹理控制毛发簇效果。
 
-  ![image-20260409115809043](./Documentation~/README.assets/image-20260409115809043.png)
+  ![image-20260409115809043](./Documentation~/README.assets/image-20260409115809043.png) 
 
 - Glass_MobileNew.v2.2 添加法线控制顶点位移、uv游走实现水柱流动效果。
 
-  ![shuizhuA1](./Documentation~/README.assets/shuizhuA2.gif)
+  ![shuizhuA1](./Documentation~/README.assets/shuizhuA2.gif) 
 
 - Glass_MobileNew.v2.3 添加顶点颜色R通道作为顶点位移蒙版，约束水流起始位置的偏移。
 
-  ![shuizhuA2.3](./Documentation~/README.assets/shuizhuA2.3.gif)
+  ![shuizhuA2.3](./Documentation~/README.assets/shuizhuA2.3.gif) 
 
 - BlendShapeAnimator v1.3 - 支持 SkinnedMeshRenderer 和普通 MeshFilter 模型的顶点追踪
 
@@ -541,13 +555,13 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - PBR_Mobile v6.3 添加“禁用主光颜色”选项，取消勾选时使用默认白色。
 
-  ![image-20260409115948288](./Documentation~/README.assets/image-20260409115948288.png)
+  ![image-20260409115948288](./Documentation~/README.assets/image-20260409115948288.png) 
 
 - PBR_Mobile_Trans.shader 继承PBR_Mobile6.3 添加“禁用主光颜色”选项。
 
 - CustomParticle 1.2 水质感粒子材质，粒子系统控制透明
 
-  ![image-20260416105422156](./Documentation~/README.assets/image-20260416105422156.png)
+  ![image-20260416105422156](./Documentation~/README.assets/image-20260416105422156.png) 
 
 ---
 
@@ -565,15 +579,15 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - 【场景工具2.17】添加【↓】快速统一赋予最后选中对象的材质按钮
 
-  ![image-20260320200508651](./Documentation~/README.assets/image-20260320200508651.png)
+  ![image-20260320200508651](./Documentation~/README.assets/image-20260320200508651.png) 
 
   添加模型一键落地按钮，以碰撞体落地操作（Ctrl+点击：以模型底部落地）
 
-  ![PlaceObjectOnGround](./Documentation~/README.assets/PlaceObjectOnGround.gif)
+  ![PlaceObjectOnGround](./Documentation~/README.assets/PlaceObjectOnGround.gif) 
 
 - PBR_Mobile6.1 添加变色通道控制，MRA贴图的 A 通道作为基础颜色蒙版；聚光灯自适应更新间隔独立于点光源的刷新率控制。
 
-  ![image-20260324153736775](./Documentation~/README.assets/image-20260324153736775.png)
+  ![image-20260324153736775](./Documentation~/README.assets/image-20260324153736775.png) 
 
 - 【材质查找1.4】支持按住Ctrl键加选查找到的模型与材质球
 
@@ -583,7 +597,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - 【性能分析1.8】对象统计添加错误选项用于列出相关潜在错误对象，扫描缺失脚本材质等对象
 
-  ![image-20260319160925481](./Documentation~/README.assets/image-20260319160925481.png)
+  ![image-20260319160925481](./Documentation~/README.assets/image-20260319160925481.png) 
 
 - 【资源工具1.5】修改设置尺寸判断为大于等于设定值
 
@@ -591,11 +605,11 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - PBR_Mobile6.0 完善所有效果，继承原始表现效果；添加[统一阴影]按钮，用于统一设置“自身阴影衰减”值，使场景中阴影保持一致的明暗度（包括PBR_Mobile_Trans）
 
-  ![image-20260319155508560](./Documentation~/README.assets/image-20260319155508560.png)
+  ![image-20260319155508560](./Documentation~/README.assets/image-20260319155508560.png) 
 
 - 【场景工具2.16】添加【选择材质】按钮，用于选择场景中选中对象的材质球可以进行批量设置参数（注意操作提示）
 
-  ![image-20260319113841675](./Documentation~/README.assets/image-20260319113841675.png)
+  ![image-20260319113841675](./Documentation~/README.assets/image-20260319113841675.png) 
 
 ---
 
@@ -607,7 +621,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
   
 - Glass_carWindow添加Ramp渐变贴图，可用于模拟肥皂泡效果
 
-  ![image-20260316144444516](./Documentation~/README.assets/image-20260316144444516.png)
+  ![image-20260316144444516](./Documentation~/README.assets/image-20260316144444516.png) 
 
 ---
 
@@ -628,15 +642,15 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 - PBR_Mobile5.8 优化高光亮度，移除specularColor削减；烘焙高光受实时阴影影响（该版本高光更符合真实能量更高明亮）
   - 添加【存档】【读档】【重置参数】按钮还原所有参数默认值（读取Default存档）
 
-    ![image-20260306151929212](./Documentation~/README.assets/image-20260306151929212.png)
+    ![image-20260306151929212](./Documentation~/README.assets/image-20260306151929212.png) 
 
 - 工具主窗口左上角添加【Menu】辅助功能菜单，包含（`校正(PBR_Mobile)烘焙高光方向`、`校正PBR_Mobile5.8高光数值`）
 
-  ![image-20260305153243070](./Documentation~/README.assets/image-20260305153243070.png)
+  ![image-20260305153243070](./Documentation~/README.assets/image-20260305153243070.png) 
 
 - 添加适合车窗玻璃材质`Custom/Glass_carWindow`
 
-  ![image-20260306154648216](./Documentation~/README.assets/Glass_carWindow2.gif)
+  ![image-20260306154648216](./Documentation~/README.assets/Glass_carWindow2.gif) 
 
 ---
 
@@ -644,11 +658,11 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - 【场景工具2.15】 添加一键切换lighting材质可接收实时灯光(用于场景烘焙打灯时查看实时灯光效果)快速切换功能；支持PBR_Mobile_Trans材质烘焙高光校正
 
-  ![image-20260304115913308](./Documentation~/README.assets/image-20260304115913308.png)
+  ![image-20260304115913308](./Documentation~/README.assets/image-20260304115913308.png) 
   
 - PBR_Mobile5.6 修复烘焙后反射被烘焙光照覆盖的问题
 
-  ![image-20260304114632350](./Documentation~/README.assets/image-20260304114632350.png)
+  ![image-20260304114632350](./Documentation~/README.assets/image-20260304114632350.png) 
   
 - PBR_Mobile5.7 烘焙投影支持，使用Unity标准的Subtractive模式方法
 
@@ -669,7 +683,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 - PBR_Mobile5.4 性能优化 - 预计算PBR属性，消除重复计算，优化光源循环
 - PBR_Mobile5.5 完善自身阴影与半兰伯特阴影；Lambert光照作为遮罩来平滑阴影锯齿
 
-  ![image-20260304123220237](./Documentation~/README.assets/image-20260304123220237.png)
+  ![image-20260304123220237](./Documentation~/README.assets/image-20260304123220237.png) 
 
 ---
 
@@ -718,7 +732,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 - PBR_Mobile5.1 添加聚光灯纹理彩色光环
 
-  ![](./Documentation~/README.assets/PBRM5.1.gif)
+  ![](./Documentation~/README.assets/PBRM5.1.gif) 
 
 ---
 
@@ -777,9 +791,11 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 ### 2. PBR_Mobile 着色器系统
 **版本演进**：
+
 - PBR_Mobile 1.0-5.0：逐步添加金属度、粗糙度、AO、反射、点光源、聚光灯等高级功能
 
 **核心特性**：
+
 - **PBR 工作流**：金属度/粗糙度工作流，支持法线贴图
 - **Compute Buffer 支持**：多点光源和聚光灯支持
 - **性能优化**：移动端优化，支持顶点阴影
@@ -788,6 +804,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 - **自发光**：HDR 自发光，饱和度控制
 
 **Shader 关键词**：
+
 - `_USEPOINTLIGHT`：启用点光源
 - `_USESPOTLIGHT`：启用聚光灯
 - `_USEREFLECTION`：启用反射
@@ -797,6 +814,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 
 ### 3. Compute Buffer 光照管理器
 **核心功能**：
+
 - **点光源管理**：收集场景点光源，通过 Compute Buffer 传输到 GPU
 - **聚光灯管理**：支持聚光灯效果，包括光斑纹理
 - **性能优化**：距离剔除、视锥体剔除、自适应更新
@@ -804,6 +822,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 - **动态效果**：渐变、闪烁、回弹动画效果
 
 **编辑器模式支持**：
+
 - 非运行模式下实时预览点光效果
 - 编辑器更新循环，模拟游戏循环
 - 实时响应 Inspector 参数变化
@@ -856,7 +875,7 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 ### 1. 架构设计
 - **模块化设计**：每个工具都是独立的子窗口
 - **可扩展性**：易于添加新工具模块
-- **单例模式**：ComputeBufferLightManager 使用单例模式确保全局访问
+- **单例模式**：ComputeBufferLightManager 使用单例模式确保全局访问（弃用）
 
 ### 2. 性能优化
 - **Compute Buffer**：使用 GraphicsBuffer 高效传输光源数据
@@ -960,8 +979,6 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 - 使用 Scene 视图的 Gizmos 可视化点光源范围
 - 检查 Console 窗口的警告和错误信息
 
-
-
 ## 贡献指南
 
 欢迎提交 Issue 和 Pull Request 来改进 VicTools。
@@ -989,10 +1006,10 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 ## 支持与反馈
 
 如有问题或建议，请通过以下方式联系：
-- 飞书文档：[VicTools 文档](https://my.feishu.cn/wiki/GVDYwV0TFiEPl2kTJzWcwcI6n6d)
+- 飞书文档：[VicTools 文档](https://my.feishu.cn/wiki/UOYEw0OLVi5rankkU5dcjkzvnbN)
 - Issue 跟踪：在项目仓库中提交 Issue
 - 邮件支持：联系包维护者
 
 ---
 
-*VicTools - 提升 Unity 开发效率的瑞士军刀*
+*VicTools - 提升 Unity 开发效率的利器*

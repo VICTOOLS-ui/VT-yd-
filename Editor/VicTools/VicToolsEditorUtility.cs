@@ -7,6 +7,8 @@
 //   - VicToolsListConfirmWindow：通用【处理列表确认窗口】（非模态,列出待处理清单后由用户确认再执行,
 //                        可在需要展示处理列表时共用该方式）
 // 3.0.1（走兼容层取 ID，兼容 Unity 6000.4+ 下 `GetInstanceID` 被废弃的问题）
+// 3.0.2（清单条目新增 IsAlreadyInTarget：已在目标集合（如资源箱）中的对象，
+//        其行内【添加】按钮锁定，且不计入【添加引用对象（N）】的数量）
 
 using System;
 using System.Collections.Generic;
@@ -159,12 +161,21 @@ namespace Vic.Editor
             /// 是否为「被当前场景引用」的资源(用于清单内的引用对象批量操作)。
             public bool IsReferenced { get; }
 
-            public Item(string text, Object target = null, Color? textColor = null, bool isReferenced = false)
+            /// 是否已存在于目标集合(如资源箱)中。
+            /// <remarks>
+            /// 为 true 时:① 该行【添加】按钮锁定(不可点击,避免重复添加);
+            /// ② 不计入【添加引用对象(N)】的数量(已在箱内的引用对象无需再添加)。
+            /// </remarks>
+            public bool IsAlreadyInTarget { get; }
+
+            public Item(string text, Object target = null, Color? textColor = null,
+                bool isReferenced = false, bool isAlreadyInTarget = false)
             {
                 Text = text ?? string.Empty;
                 Target = target;
                 TextColor = textColor;
                 IsReferenced = isReferenced;
+                IsAlreadyInTarget = isAlreadyInTarget;
             }
         }
 
@@ -242,6 +253,7 @@ namespace Vic.Editor
         /// 引用对象批量添加回调(可选)。传入后,窗口底部显示蓝色【添加引用对象】按钮,
         /// 点击即把清单中标记为「被当前场景/项目引用」(<see cref="Item.IsReferenced"/>)的资源一次性加入目标集合。
         /// 返回 true 表示添加成功,窗口会置灰该按钮并弹出提示。
+        /// 按钮上的数量只统计"尚未在目标集合中"的引用对象(已在箱内的由 <see cref="Item.IsAlreadyInTarget"/> 标记并排除)。
         /// </param>
         public static VicToolsListConfirmWindow Show(
             string title,
@@ -307,6 +319,8 @@ namespace Vic.Editor
             {
                 var item = _items[i];
                 if (item == null || !item.IsReferenced || !item.Target) continue;
+                // 已在目标集合(如资源箱)中的对象不再重复添加
+                if (item.IsAlreadyInTarget) continue;
                 int id = VicToolsUnityCompat.GetStableId(item.Target);
                 if (!seen.Add(id)) continue;
                 // 已通过单行【添加】或本按钮添加过的对象不再重复
@@ -314,6 +328,23 @@ namespace Vic.Editor
                 result.Add(item.Target);
             }
             return result;
+        }
+
+        // 统计清单中"被引用"且"已在目标集合(如资源箱)中"的对象数量（按对象去重）
+        // 仅用于【添加引用对象】按钮的提示文案，说明为何按钮置灰
+        private int CountReferencedAlreadyInTarget()
+        {
+            var seen = new HashSet<int>();
+            int count = 0;
+            for (int i = 0; i < _items.Count; i++)
+            {
+                var item = _items[i];
+                if (item == null || !item.IsReferenced || !item.Target) continue;
+                if (!item.IsAlreadyInTarget) continue;
+                if (!seen.Add(VicToolsUnityCompat.GetStableId(item.Target))) continue;
+                count++;
+            }
+            return count;
         }
 
         private void OnGUI()
@@ -384,17 +415,25 @@ namespace Vic.Editor
                     // ── 【添加】按钮:单独把该条对象加入资源箱,不等批量【确定】──
                     if (_onAddSingle != null && item.Target != null)
                     {
-                        bool alreadyAdded = _addedTargetIds.Contains(VicToolsUnityCompat.GetStableId(item.Target));
+                        int targetId = VicToolsUnityCompat.GetStableId(item.Target);
+                        // 三种"已在资源箱"来源都需锁定该行【添加】按钮:
+                        //   ① 本行已点过【添加】  ② 已由【添加引用对象】批量加入
+                        //   ③ 打开窗口前就已在资源箱中（Item.IsAlreadyInTarget）
+                        bool addedByRow = _addedTargetIds.Contains(targetId);
+                        bool addedByReferenced = _addedReferencedIds.Contains(targetId);
+                        bool alreadyAdded = addedByRow || addedByReferenced || item.IsAlreadyInTarget;
                         using (new EditorGUI.DisabledScope(alreadyAdded))
                         {
                             if (GUILayout.Button(
-                                    new GUIContent("添加", alreadyAdded
-                                        ? "该对象已添加到资源箱"
-                                        : "把该对象单独添加到资源箱(不等批量添加)"),
+                                    new GUIContent("添加", item.IsAlreadyInTarget
+                                        ? "该对象已在资源箱中,无需重复添加"
+                                        : (alreadyAdded
+                                            ? "该对象已添加到资源箱"
+                                            : "把该对象单独添加到资源箱(不等批量添加)")),
                                     GUILayout.Width(40), GUILayout.Height(18)))
                             {
                                 bool ok = _onAddSingle(item.Target);
-                                if (ok) _addedTargetIds.Add(VicToolsUnityCompat.GetStableId(item.Target));
+                                if (ok) _addedTargetIds.Add(targetId);
                                 ShowNotification(new GUIContent(ok
                                     ? $"已添加: {item.Target.name}"
                                     : "添加失败(可能已在资源箱中)"));
@@ -437,12 +476,19 @@ namespace Vic.Editor
             if (_onAddReferenced != null)
             {
                 var referencedTargets = CollectReferencedTargets();
+                // 已在目标集合(如资源箱)中的引用对象数量：只用于提示文案，不参与按钮计数
+                int referencedAlreadyInTarget = CountReferencedAlreadyInTarget();
                 GUI.backgroundColor = new Color(0.35f, 0.65f, 1f);
                 using (new EditorGUI.DisabledScope(referencedTargets.Count == 0 || _referencedAdded))
                 {
+                    // 按钮计数只统计"尚未入箱"的引用对象；全部已在箱时按钮置灰并说明原因
+                    string referencedTip = referencedTargets.Count > 0
+                        ? "一键把清单中被当前场景/项目引用（蓝色标记）且尚未加入资源箱的资源加入资源箱"
+                        : (referencedAlreadyInTarget > 0
+                            ? $"引用对象已全部在资源箱中（{referencedAlreadyInTarget} 个），无需重复添加"
+                            : "清单中没有可添加的引用对象");
                     if (GUILayout.Button(
-                            new GUIContent($"添加引用对象（{referencedTargets.Count}）",
-                                "一键把清单中被当前场景/项目引用（蓝色标记）的资源加入资源箱"),
+                            new GUIContent($"添加引用对象（{referencedTargets.Count}）", referencedTip),
                             GUILayout.Width(170), GUILayout.Height(24)))
                     {
                         bool ok = _onAddReferenced(referencedTargets.ToArray());
@@ -479,4 +525,5 @@ namespace Vic.Editor
             _items = new List<Item>();
         }
     }
+
 }

@@ -4,12 +4,16 @@
 // CustomToon 1.3 添加GUI控制，添加自发光参数，添加明暗段数控制，高光算法优化
 // CustomToon 1.4 添加【明暗对比】参数；优化自身阴影过暗受环境光影响；添加【自身阴影】选项
 // CustomToon 1.5 添加DepthOnly pass（LightMode = DepthOnly）
+// CustomToon 1.6 添加优化软阴影（对齐 PBR_Mobile_NEW 的 _UseSoftShadow / _Softness）：添加阴影透明度控制参数。
 
 Shader "Custom/Toon"
 {
     Properties
     {
         [Toggle(_RECEIVE_SHADOWS)] _ReceiveShadows("自身阴影", Float) = 0
+        _ShadowOpacity("阴影不透明度", Range(0, 1)) = 0.8
+        [Toggle(_USESOFTSHADOW)] _UseSoftShadow("使用优化软阴影", Float) = 0
+        _Softness("阴影柔化半径（纹素数）", Range(0, 4)) = 1.5
         [MainColor] _BaseColor("Base Color", Color) = (0.87,0.87,0.87,1)
         [MainTexture] _BaseMap("Main Texture", 2D) = "white" {}
         [Toggle(_NORMALMAP)] _UseNormalMap("Use Normal Map", Float) = 0
@@ -65,6 +69,7 @@ Shader "Custom/Toon"
             #pragma multi_compile_local _ _USEEMISSIONMAP
             #pragma multi_compile_local _ _RECEIVE_SHADOWS
             #pragma shader_feature_local _NORMALMAP
+            #pragma multi_compile_local _ _USESOFTSHADOW
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -90,11 +95,15 @@ Shader "Custom/Toon"
                 float _ToonContrast;
                 float4 _EmissionColor;
                 float _EmissionScale;
+                float _Softness;
+                float _ShadowOpacity;
             CBUFFER_END
 
             TEXTURE2D(_BaseMap);    SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap);    SAMPLER(sampler_BumpMap);
             TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
+
+            float4 _MainLightShadowmapTexture_TexelSize;
 
             struct Attributes
             {
@@ -148,15 +157,51 @@ Shader "Custom/Toon"
                 float3 viewDir = normalize(IN.viewDirWS);
 
                 // 获取主光源
-                float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
-                Light mainLight = GetMainLight(shadowCoord);
-                float3 lightDir = normalize(mainLight.direction);
+                #if defined(_RECEIVE_SHADOWS) && defined(_USESOFTSHADOW) && defined(MAIN_LIGHT_CALCULATE_SHADOWS)
+                    // ===== 优化软阴影 =====
+                    // 算法：UV 空间等边三角形采样（1 中心 + 3 点 120° 均布），仅 1 次 TransformWorldToShadowCoord
+                    // 固定权重 2:1:1:1 ÷ 5 → 中心 40%，周边各 20%，羽化更强、归一化正确
+                    Light mainLight = GetMainLight();
+                    float3 lightDir = normalize(mainLight.direction);
+                    {
+                        // 世界坐标 → ShadowCoord（仅 1 次，4 层采样共享）
+                        float4 sc = TransformWorldToShadowCoord(IN.positionWS);
+                        float2 texelSize = _MainLightShadowmapTexture_TexelSize.xy;
+                        float radius = _Softness * texelSize.x;    // 采样半径（纹素单位）
+
+                        // 采样 1：中心点（权重 2）
+                        float shadowSum = SAMPLE_TEXTURE2D_SHADOW(
+                            _MainLightShadowmapTexture, sampler_LinearClampCompare, sc) * 2.0;
+                        // 采样 2：0°（右侧，权重 1）
+                        shadowSum += SAMPLE_TEXTURE2D_SHADOW(
+                            _MainLightShadowmapTexture, sampler_LinearClampCompare,
+                            float4(sc.xy + float2(radius, 0), sc.zw));
+                        // 采样 3：120°（左上，cos120°=-0.5, sin120°≈0.866，权重 1）
+                        shadowSum += SAMPLE_TEXTURE2D_SHADOW(
+                            _MainLightShadowmapTexture, sampler_LinearClampCompare,
+                            float4(sc.xy + float2(-0.5 * radius, 0.866 * radius), sc.zw));
+                        // 采样 4：240°（左下，cos240°=-0.5, sin240°≈-0.866，权重 1）
+                        shadowSum += SAMPLE_TEXTURE2D_SHADOW(
+                            _MainLightShadowmapTexture, sampler_LinearClampCompare,
+                            float4(sc.xy + float2(-0.5 * radius, -0.866 * radius), sc.zw));
+
+                        // 超出阴影贴图范围（sc.z <= 0）时维持无阴影状态
+                        half inRange = (sc.z > 0.0) ? 1.0 : 0.0;
+                        mainLight.shadowAttenuation = lerp(1.0, shadowSum / 5.0, inRange);
+                    }
+                #else
+                    float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
+                    Light mainLight = GetMainLight(shadowCoord);
+                    float3 lightDir = normalize(mainLight.direction);
+                #endif
 
                 // 卡通光照：阶梯化 NdotL
                 // _ToonOffset 偏移明暗分界线位置，_ToonCompression 压缩/扩展明暗范围
                 float NdotL = dot(lightDir, normal);
                 #ifdef _RECEIVE_SHADOWS
-                    float shadow = mainLight.shadowAttenuation;
+                    // 阴影不透明度：_ShadowOpacity 控制阴影浓度
+                    // 1 = 完整阴影，0 = 阴影完全不生效（等同于关闭"自身阴影"）
+                    float shadow = lerp(1.0, mainLight.shadowAttenuation, _ShadowOpacity);
                 #else
                     float shadow = 1.0;
                 #endif
