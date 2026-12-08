@@ -44,6 +44,7 @@ public class Glass_carWindowGUI : ShaderGUI
     private MaterialProperty vertexDeformStrength;  // Glass_MobileNew 顶点变形强度
     private MaterialProperty useRefraction; // Glass_MobileNew独有
     private MaterialProperty refractionStrength; // Glass_MobileNew独有
+    private MaterialProperty refractionDistortion; // Glass_MobileNew独有（法线贴图折射扭曲强度）
     private MaterialProperty useReflection;
     private MaterialProperty sphericalReflectionMap;
     private MaterialProperty reflectionScale;
@@ -144,6 +145,7 @@ public class Glass_carWindowGUI : ShaderGUI
         vertexDeformStrength = FindProperty("_VertexDeformStrength", m_Properties, false);
         useRefraction = FindProperty("_UseRefraction", m_Properties, false); // Glass_MobileNew独有
         refractionStrength = FindProperty("_RefractionStrength", m_Properties, false); // Glass_MobileNew独有
+        refractionDistortion = FindProperty("_RefractionDistortion", m_Properties, false); // Glass_MobileNew独有
         useReflection = FindProperty("_UseReflection", m_Properties, false);
         sphericalReflectionMap = FindProperty("_SphericalReflectionMap", m_Properties);
         reflectionScale = FindProperty("_ReflectionScale", m_Properties);
@@ -351,7 +353,7 @@ public class Glass_carWindowGUI : ShaderGUI
             EditorGUI.indentLevel++;
 
             EditorGUILayout.HelpBox(
-                "沿模型 X 轴位移，振幅 / 时间速度 / 空间频率 三参数独立。\n" +
+                "沿「风动方向」指定的轴向位移，振幅 / 时间速度 / 空间频率 三参数独立。\n" +
                 "噪声贴图可空，为空时自动使用程序化噪声。",
                 MessageType.Info);
 
@@ -468,6 +470,15 @@ public class Glass_carWindowGUI : ShaderGUI
             {
                 EditorGUI.indentLevel++;
                 m_MaterialEditor.RangeProperty(refractionStrength, "折射强度");
+                // 法线贴图驱动的折射扭曲（仅 Glass_MobileNew 有此参数）
+                if (refractionDistortion != null)
+                {
+                    m_MaterialEditor.RangeProperty(refractionDistortion, "折射扭曲 (法线贴图)");
+                    EditorGUILayout.HelpBox(
+                        "法线贴图的凹凸会实时扭曲透过玻璃看到的场景（涟漪效果）。\n" +
+                        "需同时开启「使用法线贴图」与「使用折射」。",
+                        MessageType.Info);
+                }
                 EditorGUI.indentLevel--;
             }
         }

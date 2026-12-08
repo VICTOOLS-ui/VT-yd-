@@ -16,6 +16,7 @@
 //                       屏幕坐标仅折射/透明、雾因子仅有雾效关键字、移除已废弃的 positionWS）；
 //                       阴影坐标改为顶点阶段计算并插值，省去每像素一次 mat4 变换；ShadowCaster 移除未使用的法线计算。
 // Glass_MobileNew.v3.3 优化折射效果计算，屏幕颜色*基础纹理*基础颜色；高光受基础颜色影响。
+// Glass_MobileNew.v3.4 修复风动方向参数失效；修复法线贴图游走异常"原地波涛"；添加法线纹理影响折射。
 
 Shader "Custom/Glass_MobileNew"
 {
@@ -60,11 +61,13 @@ Shader "Custom/Glass_MobileNew"
         // [Header(Refraction)]
         [Toggle(_USEREFRACTION)] _UseRefraction ("Use Refraction", Float) = 1
         _RefractionStrength ("Refraction Strength", Range(-1.81, 1.81)) = -0.3
+        // 法线贴图对折射内容的扭曲强度（0 = 折射不随法线变化）
+        _RefractionDistortion ("Refraction Distortion (Normal Map)", Range(0, 1)) = 0.3
         
         // [Header(Reflection)]
         [Toggle(_USEREFLECTION)] _UseReflection("Use Reflection Map", Float) = 0
         [NoScaleOffset]_SphericalReflectionMap ("Spherical Reflection Map", 2D) = "white" {}
-        _ReflectionScale ("Reflection Scale", Range(0.0, 2.0)) = 1.0
+        _ReflectionScale ("Reflection Scale", Range(0.0, 6.0)) = 1.0
         _ReflectionBlur ("Max Reflection Blur", Range(0, 6)) = 6.0
         
         [Header(Fresnel)]
@@ -252,6 +255,7 @@ Shader "Custom/Glass_MobileNew"
                 half _SceneBlurStrength;
                 half _BumpScale;
                 half _RefractionStrength;
+                half _RefractionDistortion;
                 half _ReflectionScale;
                 half _ReflectionBlur;
                 half _FresnelPower;
@@ -313,13 +317,17 @@ Shader "Custom/Glass_MobileNew"
 
                 // ── 顶点风动位移（移植自 SyntyStudios/SciFiPlant） ──
                 // 与 _USEVERTEXDEFORM 独立可叠加，先于顶点变形执行
-                // 沿模型空间 X 轴位移，使用 _Tree_NoiseTexture1 的 R 通道作为位移源
-                // max(1e-5, ...) 防止 _Small_Wave=1 时除零产生 NaN
+                // 沿 _WindDirection.xyz 指定的方向位移，使用 _Tree_NoiseTexture1 的 R 通道作为位移源
                 // 关闭 keyword 时整段被剔除，无任何性能开销
                 #ifdef _USEVERTEXDISPLACEMENT
-                    // 公式: windU = vertexX · _Small_Wave + time · _Small_WindSpeed (已解耦)
+                    // 公式: windU = dot(positionOS, windDir) · _Small_Wave + time · _Small_WindSpeed (已解耦)
+                    // windDir = normalize(_WindDirection.xyz)：波动相位轴与位移方向均随参数变化
                     // 全部使用 float 精度，避免 half 哈希函数在部分 GPU 上产生 NaN
-                    float windU     = IN.positionOS.x * _Small_Wave
+                    float3 windDirRaw = (float3)_WindDirection.xyz;
+                    float  windLen    = length(windDirRaw);
+                    // 长度为 0 时回退到 X 轴，避免 normalize(0) 产生 NaN
+                    float3 windDir    = (windLen > 1e-5) ? windDirRaw / windLen : float3(1, 0, 0);
+                    float windU     = dot(IN.positionOS.xyz, windDir) * _Small_Wave
                                     + _Time.y * _Small_WindSpeed;
                     float windNoise = SAMPLE_TEXTURE2D_LOD(_Tree_NoiseTexture1, sampler_Tree_NoiseTexture1,
                                                             float2(windU, windU), 0).r;
@@ -329,7 +337,7 @@ Shader "Custom/Glass_MobileNew"
                     p               = p * p + p;
                     float hashNoise = frac(p);
                     windNoise       = lerp(windNoise, hashNoise, useHash);
-                    IN.positionOS.x += _Big_WindAmount * windNoise;
+                    IN.positionOS.xyz += windDir * (_Big_WindAmount * windNoise);
                 #endif
 
                 // ── 顶点变形 ──
@@ -444,25 +452,17 @@ Shader "Custom/Glass_MobileNew"
                 // 法线贴图采样（可选）
                 half3 normalTS = half3(0, 0, 1); // 默认法线
                 #ifdef _USENORMALMAP
-                    // 原地波涛算法：用相同法线贴图做"方向相反的偏移采样"，叠加形成原地起伏
-                    //   原理：N1 向 +dir 偏移采样（看到图案向 -dir 方向游走）
-                    //         N2 向 -dir 偏移采样（看到图案向 +dir 方向游走）
-                    //         两方向相反 → 视觉上图案"原地波涛起伏"（净 UV 偏移 = 0，无整体游走）
-                    //   xy 振幅叠加：波峰变高、波谷变深 → 高对比的水面波涛感
-                    //   性能最优：1 次额外 sample（GPU 共享 cache）+ 1 dir*t 共享 + ~3 ALU
-                    //   替代：原 Offset 平移游走（整体平移，无波涛感）
-                    //   退回：dir=0 时单采样（避免振幅翻倍，保持用户预期）
+                    // 法线贴图游走：Offset.xy 作为游走速度（0 = 静止，不做动画）
+                    //   单次偏移采样，图案沿 Offset 方向整体平移，即正常的"游走"
+                    //   注意：不可用"同一贴图 +d / -d 双向采样相加"来实现原地起伏——
+                    //         两者相加得到的是驻波，振幅为 cos(k·d)，会随时间周期性归零并反相，
+                    //         表现为整片波纹同时胀缩 / 翻转（看起来像来回蠕动），而非真正的流动。
                     float2 dir = _BumpMap_ST.zw;
-                    if (abs(dir.x) > 0.0001 || abs(dir.y) > 0.0001) {
-                        float2 dirT = dir * _Time.y;
-                        half3 n1 = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, IN.uv + dirT));
-                        half3 n2 = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, IN.uv - dirT));
-                        // xy 叠加（不除以 2，保留高对比波峰波谷）
-                        normalTS.xy = (n1.xy + n2.xy) * _BumpScale;
-                    } else {
-                        half3 n = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, IN.uv));
-                        normalTS.xy = n.xy * _BumpScale;
-                    }
+                    float2 bumpUV = IN.uv;
+                    if (abs(dir.x) > 0.0001 || abs(dir.y) > 0.0001)
+                        bumpUV += dir * _Time.y;
+                    half3 bumpN = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, bumpUV));
+                    normalTS.xy = bumpN.xy * _BumpScale;
                     normalTS.z = sqrt(1 - saturate(dot(normalTS.xy, normalTS.xy)));
 
                     float3x3 TBN = float3x3(
@@ -498,9 +498,30 @@ Shader "Custom/Glass_MobileNew"
                     float2 scaledDirection = directionFromCenter * refractionScale;
                     finalScreenUV = objectCenterScreenUV + scaledDirection;
                     
-                    // 确保UV坐标在有效范围内
-                    finalScreenUV = saturate(finalScreenUV);
+                    // ── 法线贴图对折射内容的扭曲 ──
+                    // 原理：法线贴图让表面产生局部凹凸，折射光线随之改变方向，
+                    //       透过玻璃看到的场景便在凹凸处被推开 / 压缩（涟漪感）。
+                    // 实现：切空间法线的 xy 就是沿切线 / 副切线方向的表面坡度，
+                    //       先按 TBN 的同一约定映射到世界空间，再投影到视空间取屏幕方向，
+                    //       最后换算成屏幕 UV 偏移量。
+                    // 屏幕 UV 的 y 轴朝向由 _ProjectionParams.x 决定，
+                    // 这里沿用 ComputeScreenPos 的同一换算，保证扭曲方向与画面朝向一致。
+                    #ifdef _USENORMALMAP
+                        float3 tangentVS   = mul((float3x3)GetWorldToViewMatrix(), normalize(IN.tangentWS)).xyz;
+                        float3 bitangentVS = mul((float3x3)GetWorldToViewMatrix(), normalize(IN.bitangentWS)).xyz;
+                        // 切空间坡度 → 世界空间 → 视空间（xy 分量即屏幕平面内的方向）
+                        float2 slopeVS = normalTS.x * tangentVS.xy
+                                        + normalTS.y * bitangentVS.xy;
+                        // 视空间 → 屏幕 UV（y 乘 _ProjectionParams.x 与 ComputeScreenPos 对齐）
+                        float2 slopeUV = float2(slopeVS.x, slopeVS.y * _ProjectionParams.x);
+                        // 0.05：法线坡度 → 屏幕 UV 偏移的换算比例
+                        // 凸起处法线外扩 → 背景向外推开，读作「放大」，符合透镜直觉
+                        finalScreenUV += slopeUV * (_RefractionDistortion * 0.05);
+                    #endif
                 #endif
+                
+                // 确保UV坐标在有效范围内
+                finalScreenUV = saturate(finalScreenUV);
                 
                 // 根据光滑度计算模糊级别（光滑度越低，模糊越强）
                 // _Smoothness: 0 = 粗糙（最大模糊），1 = 光滑（无模糊）
@@ -625,6 +646,7 @@ Shader "Custom/Glass_MobileNew"
                 half _SceneBlurStrength;
                 half _BumpScale;
                 half _RefractionStrength;
+                half _RefractionDistortion;
                 half _ReflectionScale;
                 half _ReflectionBlur;
                 half _FresnelPower;
@@ -668,9 +690,12 @@ Shader "Custom/Glass_MobileNew"
 
                 // ── 顶点风动位移（与 ForwardLit Pass 一致） ──
                 #ifdef _USEVERTEXDISPLACEMENT
-                    // 公式: windU = vertexX · _Small_Wave + time · _Small_WindSpeed (已解耦)
+                    // 公式: windU = dot(positionOS, windDir) · _Small_Wave + time · _Small_WindSpeed (已解耦)
                     // 全部使用 float 精度，避免 half 哈希函数在部分 GPU 上产生 NaN
-                    float windU     = input.positionOS.x * _Small_Wave
+                    float3 windDirRaw = (float3)_WindDirection.xyz;
+                    float  windLen    = length(windDirRaw);
+                    float3 windDir    = (windLen > 1e-5) ? windDirRaw / windLen : float3(1, 0, 0);
+                    float windU     = dot(input.positionOS.xyz, windDir) * _Small_Wave
                                     + _Time.y * _Small_WindSpeed;
                     float windNoise = SAMPLE_TEXTURE2D_LOD(_Tree_NoiseTexture1, sampler_Tree_NoiseTexture1,
                                                             float2(windU, windU), 0).r;
@@ -680,7 +705,7 @@ Shader "Custom/Glass_MobileNew"
                     p               = p * p + p;
                     float hashNoise = frac(p);
                     windNoise       = lerp(windNoise, hashNoise, useHash);
-                    input.positionOS.x += _Big_WindAmount * windNoise;
+                    input.positionOS.xyz += windDir * (_Big_WindAmount * windNoise);
                 #endif
 
                 // ── 与 ForwardLit Pass 相同的顶点位移 ──

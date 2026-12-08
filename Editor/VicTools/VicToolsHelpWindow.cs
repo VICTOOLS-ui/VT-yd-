@@ -226,6 +226,8 @@ namespace VicTools
             );
 
             Add("v2.13.1",
+                "[Shader:URP] Glass_MobileNew.v3.5 修复法线贴图游走异常：v3.1 的“原地波涛”用 +d/-d 双向采样相加，得到的是驻波（振幅 cos(k·d)），会周期性归零并反相，表现为整片波纹同时胀缩/翻转（来回蠕动）；且双向相加使 xy 幅度翻倍，易触发 z=0 退化法线。改回单次偏移采样，恢复沿 Offset 方向的真实平移游走。",
+                "[Shader:URP] Glass_MobileNew.v3.4 修复风动方向参数失效：_WindDirection 此前仅声明未使用，顶点风动位移恒沿 X 轴。现按 normalize(_WindDirection.xyz) 计算相位轴与位移方向（ForwardLit / ShadowCaster 同步）。",
                 "[Tools] SpotLightVolume v7.3 半透明渲染 overdraw 优化 + ZTest 可配置（推荐 LEqual 整体更轻量，次选 Disabled）。",
                 "[Shader:URP] PBR_Mobile_NEW9.0 移除自定义 ComputeBuffer 点光/聚光系统，改为接收 Unity 实时附加光源（点光/聚光）照明，排除阴影影响（不采样附加光 shadow map）。"
             );
