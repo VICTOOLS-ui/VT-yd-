@@ -5,6 +5,7 @@
 // Glass_carWindow 1.5 修复三个菲涅尔参数失效：双面取 |dot(N,V)| 避免背面被钳成常数、
 //                      高光真正应用菲涅尔增益、反射按菲涅尔混合
 // Glass_carWindow 1.6 修复透明区域高光被"过渡"成透明：底色与高光分离，高光不再乘玻璃本体 alpha；同时减弱高光对菲涅尔的依赖（原 (fresnel+0.1) 在正对视角只剩 10%）
+// Glass_carWindow 1.7 法线贴图游走：Offset.xy 作为游走方向（Offset 为 0 时静止），单次偏移采样实现整体平移
 
 Shader "Custom/Glass_carWindow"
 {
@@ -302,7 +303,15 @@ Shader "Custom/Glass_carWindow"
                 
                 // 法线贴图扰动
                 #ifdef _USENORMALMAP
-                    float2 bumpUV = TRANSFORM_TEX(input.uv, _BumpMap);
+                    // 法线贴图游走：Offset.xy 作为游走方向（Offset 为 0 时静止，不做动画）
+                    //   单次偏移采样，图案沿 Offset 方向整体平移，即正常的"游走"
+                    //   注意：不可用"同一贴图 +d / -d 双向采样相加"来实现原地起伏——
+                    //         两者相加得到的是驻波，振幅为 cos(k·d)，会随时间周期性归零并反相，
+                    //         表现为整片波纹同时胀缩 / 翻转（看起来像来回蠕动），而非真正的流动。
+                    float2 scrollDir = _BumpMap_ST.zw;
+                    float2 bumpUV = input.uv * _BumpMap_ST.xy;
+                    if (abs(scrollDir.x) > 0.0001 || abs(scrollDir.y) > 0.0001)
+                        bumpUV += scrollDir * _Time.y;
                     half4 normalSample = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, bumpUV);
                     half3 normalTS = UnpackNormal(normalSample);
                     normalTS.xy *= _BumpScale;

@@ -3,6 +3,7 @@
 // EmissionFlicker v1.2 - 修复 _EmissionScale 初始为 0 时无法闪烁、以及编辑态基准被脚本写入值污染导致闪烁衰减的问题
 // EmissionFlicker v1.3 - fallbackBaseEmissionScale 支持运行时实时修改（改动后下一帧立即生效，无需重启/重新初始化）
 // EmissionFlicker v1.4 - 修复自发光参数0时无法闪烁的问题，支持PBR_Mobile_NEW.shader，添加"基准强度"参数。
+// EmissionFlicker v1.5 - 移除"基准强度"参数，"最大亮度倍数"直接作为实际自发光的最高值。
 using UnityEngine;
 
 namespace Vic.Runtime
@@ -19,11 +20,11 @@ namespace Vic.Runtime
         [Range(0.1f, 20f)]
         public float flickerSpeed = 5.0f;
 
-        [Tooltip("最小亮度倍数")]
+        [Tooltip("最小亮度倍数（相对于材质自身的 _EmissionScale）")]
         [Range(0f, 4f)]
         public float minIntensity = 0.2f;
 
-        [Tooltip("最大亮度倍数")]
+        [Tooltip("最大亮度（实际自发光的最高值，直接写入材质的 _EmissionScale）")]
         [Range(1f, 5f)]
         public float maxIntensity = 1.5f;
 
@@ -38,19 +39,13 @@ namespace Vic.Runtime
         [Tooltip("材质索引（如果有多个材质）")]
         public int materialIndex = 0;
 
-        [Header("基准强度")]
-        [Tooltip("材质的 _EmissionScale 为 0 时，作为闪烁基准的自发光强度（<=0 表示不回退，保持 0 不闪烁）。运行时修改本参数下一帧立即生效")]
-        public float fallbackBaseEmissionScale = 1.0f;
-
         private static readonly int EmissionScaleID = Shader.PropertyToID("_EmissionScale");
 
         private Material _material;
-        private float _baseEmissionScale;      // 闪烁计算基准
+        private float _baseEmissionScale;      // 闪烁计算基准（材质自身的 _EmissionScale）
         private float _restoreEmissionScale;  // 关闭组件时写回材质的原始值
         private float _lastAppliedValue;      // 脚本最后一次写入材质的值（用于识别被污染的材质值）
         private bool _hasAppliedValue;
-        private float _cachedFallbackBase;    // 上一次使用的备用基准（用于检测参数变化）
-        private bool _usingFallbackBase;      // 当前基准是否来自备用基准
         private float _time;
         private bool _initialized;
 
@@ -61,9 +56,6 @@ namespace Vic.Runtime
 
         private void Update()
         {
-            // 始终执行：保证 fallbackBaseEmissionScale 在运行时被修改后下一帧立即生效
-            ApplyFallbackBaseIfChanged();
-
             if (!enableFlicker || !_initialized || _material == null)
                 return;
 
@@ -72,10 +64,12 @@ namespace Vic.Runtime
             float t = Mathf.Sin(_time * flickerSpeed) * 0.5f + 0.5f;
             t = Mathf.Pow(t, curvePower);
 
-            float currentScale = Mathf.Lerp(
-                _baseEmissionScale * minIntensity,
-                _baseEmissionScale * maxIntensity,
-                t);
+            // 最大亮度倍数直接作为实际自发光的最高值（不再乘基准强度）；
+            // 最小值仍为 基准强度 × 最小亮度倍数，并保证不超过最高值
+            float maxScale = maxIntensity;
+            float minScale = Mathf.Min(_baseEmissionScale * minIntensity, maxScale);
+
+            float currentScale = Mathf.Lerp(minScale, maxScale, t);
 
             _material.SetFloat(EmissionScaleID, currentScale);
             _lastAppliedValue = currentScale;
@@ -110,13 +104,6 @@ namespace Vic.Runtime
                 ResolveBase(current);
             }
             _time = 0f;
-        }
-
-        /// 设置备用基准强度（运行时可直接调用，立即生效）
-        public void SetFallbackBaseEmissionScale(float value)
-        {
-            fallbackBaseEmissionScale = value;
-            ApplyFallbackBaseIfChanged();
         }
 
         private void Initialize()
@@ -154,13 +141,7 @@ namespace Vic.Runtime
                 _restoreEmissionScale = current;
                 ResolveBase(current);
             }
-            else
-            {
-                // 材质值是脚本自己写入的污染值：保持原基准，但备用基准的修改仍需实时生效
-                ApplyFallbackBase(true);
-            }
 
-            _cachedFallbackBase = fallbackBaseEmissionScale;
             _time = 0f;
             _initialized = true;
         }
@@ -171,44 +152,10 @@ namespace Vic.Runtime
             return _hasAppliedValue && Mathf.Approximately(materialValue, _lastAppliedValue);
         }
 
-        /// 计算闪烁基准：材质原始值为 0 时回退到备用基准，保证闪烁可见
+        /// 计算闪烁基准：取材质自身的 _EmissionScale
         private void ResolveBase(float materialValue)
         {
-            if (materialValue > 0.0001f)
-            {
-                // 材质本身有强度时，以材质值为基准，备用基准不参与
-                _baseEmissionScale = materialValue;
-                _usingFallbackBase = false;
-            }
-            else if (fallbackBaseEmissionScale > 0.0001f)
-            {
-                _baseEmissionScale = fallbackBaseEmissionScale;
-                _usingFallbackBase = true;
-            }
-            else
-            {
-                _baseEmissionScale = 0f;
-                _usingFallbackBase = false;
-            }
-        }
-
-        /// 备用基准参数变化时实时更新基准（force 为 true 时忽略变化检测强制应用）
-        private void ApplyFallbackBaseIfChanged(bool force = false)
-        {
-            if (!force && Mathf.Approximately(_cachedFallbackBase, fallbackBaseEmissionScale))
-                return;
-
-            _cachedFallbackBase = fallbackBaseEmissionScale;
-            ApplyFallbackBase(true);
-        }
-
-        /// 仅当当前基准来自备用基准时，才把备用基准应用到闪烁基准上
-        private void ApplyFallbackBase(bool force)
-        {
-            if (!_usingFallbackBase)
-                return;
-
-            _baseEmissionScale = fallbackBaseEmissionScale > 0.0001f ? fallbackBaseEmissionScale : 0f;
+            _baseEmissionScale = materialValue > 0.0001f ? materialValue : 0f;
         }
 
         private Material GetTargetMaterial()

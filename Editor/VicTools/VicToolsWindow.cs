@@ -1842,7 +1842,7 @@ namespace VicTools
             GUIContent label = new GUIContent(EditorGUIUtility.IconContent("d_SocialNetworks.UDNOpen").image, "帮助文档");
             if (GUILayout.Button(label, new GUIStyle(GUIStyle.none) { alignment = TextAnchor.MiddleCenter }, GUILayout.Width(62), GUILayout.Height(20)))
             {
-                Application.OpenURL("https://my.feishu.cn/wiki/TcWgwfvRviVsIRkTjT3coSpJnwh");
+                Application.OpenURL("https://my.feishu.cn/wiki/UOYEw0OLVi5rankkU5dcjkzvnbN");
             }
             EditorGUILayout.Space(10);
             // 帮助按钮

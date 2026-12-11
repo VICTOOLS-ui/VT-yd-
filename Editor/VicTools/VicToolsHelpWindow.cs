@@ -57,7 +57,7 @@ namespace VicTools
             GUILayout.FlexibleSpace();
             // v3.3.3: 只使用 _viclogo（Packages/com.youdoo.victools/Editor/Icons~/wu.png）作为图标显示，
             //         去掉 _Help 兜底，严格按 PNG 资源渲染；_viclogo 加载失败时 Label 接受 null 不会抛异常，窗口留空位即可。
-            GUILayout.Label(new GUIContent(_viclogo), GUILayout.Width(40), GUILayout.Height(60));
+            GUILayout.Label(new GUIContent(_viclogo), GUILayout.Width(60), GUILayout.Height(60));
             // GUILayout.Space(6); // 图标与文字之间的间距
             GUILayout.Label("VicTools(YD)", titleStyle, GUILayout.Height(50));
             GUILayout.FlexibleSpace();
@@ -173,6 +173,12 @@ namespace VicTools
                     Changes = new List<string>(changes)
                 });
             }
+
+            Add("v3.0.5",
+                "【场景工具 v3.11】\"添加项目中所有场景\"清单统一检查是否已在资源箱：已在箱内的条目行内【添加】按钮锁定（不可点），且不计入待添加数量。",
+                "[Tools] EmissionFlicker v1.5 - 移除\"基准强度\"参数，\"最大亮度倍数\"直接作为实际自发光的最高值。",
+                "[Shader:URP] Glass_carWindow 1.7 法线贴图游走：Offset.xy 作为游走方向（Offset 为 0 时静止），单次偏移采样实现整体平移。"
+            );
 
             Add("v3.0.4",
                 "【场景工具 v3.10】\"添加渲染管线配置文件\"清单统一检查是否已在资源箱：已在箱内的条目行内【添加】按钮锁定（不可点）。",
@@ -826,12 +832,12 @@ namespace VicTools
             GUIContent label = new GUIContent(EditorGUIUtility.IconContent("d_SocialNetworks.UDNOpen").image, "帮助文档");
             if (GUILayout.Button(label, new GUIStyle(GUIStyle.none) { alignment = TextAnchor.MiddleCenter }, GUILayout.Width(62), GUILayout.Height(20)))
             {
-                Application.OpenURL("https://my.feishu.cn/wiki/TcWgwfvRviVsIRkTjT3coSpJnwh");
+                Application.OpenURL("https://my.feishu.cn/wiki/UOYEw0OLVi5rankkU5dcjkzvnbN");
             }
             EditorGUILayout.Space(-18);
-            if (DrawLinkButton("帮助文档", "https://my.feishu.cn/wiki/TcWgwfvRviVsIRkTjT3coSpJnwh"))
+            if (DrawLinkButton("帮助文档", "https://my.feishu.cn/wiki/UOYEw0OLVi5rankkU5dcjkzvnbN"))
             {
-                Application.OpenURL("https://my.feishu.cn/wiki/TcWgwfvRviVsIRkTjT3coSpJnwh");
+                Application.OpenURL("https://my.feishu.cn/wiki/UOYEw0OLVi5rankkU5dcjkzvnbN");
             }
             
             EditorGUILayout.Space(20);

@@ -1,7 +1,7 @@
 ﻿// 【场景工具 v3.7】修复资源箱里的对象加载后变灰、出现同名重复成员、保存后类型/名称/GUID 串位。
 // 【场景工具 v3.8】底部添加（显示、隐藏导航网格）按钮。
-// 【场景工具 v3.10】"添加渲染管线配置文件"清单统一检查是否已在资源箱：已在箱内的条目行内【添加】按钮锁定（不可点），
-//   且不计入【添加引用对象（N）】的数量；概要文字同步区分"被项目引用总数"与"可一键添加数"。
+// 【场景工具 v3.10】"添加渲染管线配置文件"清单统一检查是否已在资源箱：已在箱内的条目行内【添加】按钮锁定（不可点），且不计入【添加引用对象（N）】的数量；概要文字同步区分"被项目引用总数"与"可一键添加数"。
+// 【场景工具 v3.11】"添加项目中所有场景"清单统一检查是否已在资源箱：已在箱内的条目行内【添加】按钮锁定（不可点），且不计入待添加数量。
 
 using System;
 using UnityEngine;
@@ -165,7 +165,7 @@ public class ResourceBoxRecoveryItem
         // 选中反馈相关变量
         private readonly HashSet<Object> _selectedObjectsInResourceBox = new();
 
-        public ScenesTools(string name, EditorWindow parent) : base("[场景工具 v3.10]", parent)
+        public ScenesTools(string name, EditorWindow parent) : base("[场景工具 v3.11]", parent)
         {
             // 初始化搜索历史记录管理器
             _searchHistoryManager = new SearchHistoryManager("VicTools_ScenesTools");
@@ -2503,6 +2503,13 @@ public class ResourceBoxRecoveryItem
         ///      在窗口里点【确定添加】后才真正写入资源箱；点【取消】/关窗不做任何改动。
         ///   ④ 写入时按类型插入（InsertToResourceBoxByType），最后统一重建索引映射 /
         ///      刷新选中状态 / 重绘 / 自动保存。
+        /// 变更说明（与"添加项目中渲染管线配置文件"的既有行为对齐）：
+        ///   ① 清单列出全部可加载场景（含已在资源箱中的），已在箱内的行标记"（已在资源箱）"，
+        ///      其行内【添加】按钮锁定（不可点），避免重复添加；
+        ///   ② 待添加数量只统计"尚未入箱"的场景，单项【添加】成功后实时递减，
+        ///      【确定添加（N）】与概要文字同步递减；
+        ///   ③ 全部场景都已在资源箱时仍会打开清单（概要提示"全部已在资源箱，无需新增"），
+        ///      【确定添加】按钮置灰禁用。
         private void AddAllProjectScenesToResourceBox()
         {
             var scenePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -2556,9 +2563,14 @@ public class ResourceBoxRecoveryItem
             }
 
             // ---------- ③ 扫描并分类（只读，不修改资源箱） ----------
-            var newScenes = new List<SceneAsset>();   // 待添加的场景
-            var skippedCount = 0;                     // 已在资源箱中的场景
-            var failedCount = 0;                      // 加载失败的场景
+            // 与"添加项目中渲染管线配置文件"保持一致：
+            //   ① allScenes     —— 扫描到的全部可加载场景（含已在资源箱中的），用于组装清单；
+            //   ② pendingScenes —— 待添加的场景（尚未在资源箱中），批量写入口与计数都以它为准；
+            //   ③ 已在资源箱中的场景仍会出现在清单里，但行内【添加】按钮被锁定，且不计入待添加数量。
+            var allScenes = new List<SceneAsset>();     // 扫描到的全部可加载场景（含已在资源箱中的）
+            var pendingScenes = new List<SceneAsset>();  // 待添加的场景（尚未在资源箱中）
+            var skippedCount = 0;                       // 已在资源箱中的场景
+            var failedCount = 0;                        // 加载失败的场景
 
             // 按路径排序，保证预览清单与添加顺序稳定（与 Project 窗口目录顺序无关）
             var sortedPaths = new List<string>(scenePaths);
@@ -2574,61 +2586,71 @@ public class ResourceBoxRecoveryItem
                     continue;
                 }
 
+                // 全部可加载场景都进清单（含已在资源箱中的），保证用户能看到完整清单
+                allScenes.Add(sceneAsset);
+
                 if (_resourceBox.Contains(sceneAsset))
                 {
+                    // 已在资源箱：计入"跳过"数量，并标记为不待添加
                     skippedCount++;
                     continue;
                 }
 
-                newScenes.Add(sceneAsset);
+                pendingScenes.Add(sceneAsset);
             }
 
-            if (newScenes.Count == 0)
+            // 没有可加载的场景（全部加载失败）→ 直接提示，不开清单窗口
+            if (allScenes.Count == 0)
             {
-                var msg = "没有新场景被加入资源箱";
-                if (skippedCount > 0) msg += $"，已在资源箱中 {skippedCount} 个";
+                var msg = "项目中未找到可加载的场景";
                 if (failedCount > 0) msg += $"，加载失败 {failedCount} 个";
-                // Debug.Log($"[ResourceBox][扫描] {msg}");
                 if (Parent) Parent.ShowNotification(new GUIContent(msg));
                 return;
             }
 
             // ---------- ④ 扫描结果预览窗口（非模态，确认后才开始添加） ----------
             // 窗口不锁定焦点，用户可切到 Console 查看信息；需要完整明细时可打开下面这行日志
-            // Debug.Log($"[ResourceBox][扫描] 待添加 {newScenes.Count} 个，已在资源箱 {skippedCount} 个，加载失败 {failedCount} 个\n" +
-            //             string.Join("\n", newScenes.Select(s => s ? AssetDatabase.GetAssetPath(s) : "(失效)")));
+            // Debug.Log($"[ResourceBox][扫描] 待添加 {pendingScenes.Count} 个，已在资源箱 {skippedCount} 个，加载失败 {failedCount} 个\n" +
+            //             string.Join("\n", allScenes.Select(s => s ? AssetDatabase.GetAssetPath(s) : "(失效)")));
 
             int capturedSkipped = skippedCount;
             int capturedFailed = failedCount;
 
             // 组装通用【处理列表确认窗口】的清单项（带定位目标）
-            var confirmItems = new List<VicToolsListConfirmWindow.Item>(newScenes.Count);
-            foreach (var sceneAsset in newScenes)
+            // 与"添加渲染管线配置文件"一致：清单列出全部场景，已在资源箱中的行标记"（已在资源箱）"
+            // 并传 IsAlreadyInTarget=true → 该行【添加】按钮锁定（不可点），且不计入待添加数量
+            var confirmItems = new List<VicToolsListConfirmWindow.Item>(allScenes.Count);
+            foreach (var sceneAsset in allScenes)
             {
                 if (!sceneAsset) continue;
+                bool inBox = _resourceBox.Contains(sceneAsset);
+                string path = AssetDatabase.GetAssetPath(sceneAsset);
+                string line = string.IsNullOrEmpty(path) ? sceneAsset.name : path;
+                if (inBox) line += "（已在资源箱）";
                 confirmItems.Add(new VicToolsListConfirmWindow.Item(
-                    AssetDatabase.GetAssetPath(sceneAsset), sceneAsset));
+                    line, sceneAsset, null, false, inBox));
             }
 
-            var summary = BuildScenesSummary(newScenes.Count, skippedCount, failedCount);
+            var summary = BuildScenesSummary(allScenes.Count, pendingScenes.Count, capturedSkipped, capturedFailed);
 
             // 公共窗口（Vic.Editor.VicToolsListConfirmWindow）：非模态，用户确认后才执行添加
             // onAddSingle：清单每行【定位】右侧多一个【添加】按钮，可不等批量【确定】就把单个场景单独加入资源箱；
-            //              添加成功后从 newScenes 移除 → newScenes.Count 递减
+            //              添加成功后从 pendingScenes 移除 → pendingScenes.Count 递减
+            //              （已在资源箱中的行该按钮已锁定，不会触发）
             // dynamicStateProvider：每次绘制重新求值，让概要与【确定添加（N）】随单项添加实时递减
             VicToolsListConfirmWindow.Show(
                 "添加项目场景",
                 summary,
                 confirmItems,
-                () => AddScenesToResourceBox(newScenes, capturedSkipped, capturedFailed),
-                $"确定添加（{newScenes.Count}）",
+                () => AddScenesToResourceBox(pendingScenes, capturedSkipped, capturedFailed),
+                $"确定添加（{pendingScenes.Count}）",
                 () => Debug.Log("[ResourceBox] 已取消添加项目场景"),
-                obj => AddSingleAndRemove(obj, newScenes),
+                obj => AddSingleAndRemove(obj, pendingScenes),
                 () => new VicToolsListConfirmWindow.DynamicState
                 {
-                    Summary = BuildScenesSummary(newScenes.Count, capturedSkipped, capturedFailed),
-                    ConfirmButtonText = $"确定添加（{newScenes.Count}）",
-                    ConfirmDisabled = newScenes.Count <= 0,
+                    Summary = BuildScenesSummary(allScenes.Count, pendingScenes.Count, capturedSkipped, capturedFailed),
+                    ConfirmButtonText = $"确定添加（{pendingScenes.Count}）",
+                    ConfirmDisabled = pendingScenes.Count <= 0,
                 });
 
             // 实际写入由预览窗口的【确定添加】按钮触发；此处直接返回
@@ -2639,15 +2661,17 @@ public class ResourceBoxRecoveryItem
         /// 单项添加会从待添加列表移除已入箱场景,导致待添加数量变化,
         /// 因此该方法在窗口每次绘制时重新调用,保证概要里的数量实时准确。
         /// </remarks>
+        /// <param name="totalCount">清单中列出的场景总数（含已在资源箱中的）。</param>
         /// <param name="pendingCount">当前待添加(尚未入箱)的场景数量。</param>
         /// <param name="skippedCount">扫描阶段就已在资源箱中的场景数量。</param>
         /// <param name="failedCount">加载失败的场景数量。</param>
-        private static string BuildScenesSummary(int pendingCount, int skippedCount, int failedCount)
+        private static string BuildScenesSummary(int totalCount, int pendingCount, int skippedCount, int failedCount)
         {
-            var s = $"待添加场景：{pendingCount} 个";
-            if (pendingCount <= 0) s += "\n全部已添加，无需新增";
+            var s = $"场景：{totalCount} 个" +
+                    $"\n待添加：{pendingCount} 个";
             if (skippedCount > 0) s += $"\n已在资源箱（跳过）：{skippedCount} 个";
             if (failedCount > 0) s += $"\n加载失败：{failedCount} 个";
+            if (pendingCount <= 0) s += "\n全部已在资源箱，无需新增";
             return s;
         }
 

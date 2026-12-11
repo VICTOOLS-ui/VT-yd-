@@ -1,4 +1,4 @@
-# **VicTools (YD) - Unity 编辑器工具集**
+# ![wu](./Editor/Icons~/wu.png)**VicTools (YD) - Unity 编辑器工具集**
 
 ## 概述
 
@@ -8,6 +8,16 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 **文档链接**: [飞书文档](https://my.feishu.cn/wiki/GVDYwV0TFiEPl2kTJzWcwcI6n6d)
 
 ## <更新日志>
+
+---
+
+### v 3.0.5
+
+- 【场景工具 v3.11】"添加项目中所有场景"清单统一检查是否已在资源箱：已在箱内的条目行内【添加】按钮锁定（不可点），且不计入待添加数量。
+
+- [Tools] EmissionFlicker v1.5 - 移除"基准强度"参数，"最大亮度倍数"直接作为实际自发光的最高值。
+
+- [Shader:URP] Glass_carWindow 1.7 法线贴图游走：Offset.xy 作为游走方向（Offset 为 0 时静止），单次偏移采样实现整体平移。
 
 ---
 
