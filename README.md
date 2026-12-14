@@ -7,7 +7,11 @@ VicTools(YD) 是一个功能强大的 Unity 编辑器工具集，提供高效的
 **类别**: Editor
 **文档链接**: [飞书文档](https://my.feishu.cn/wiki/GVDYwV0TFiEPl2kTJzWcwcI6n6d)
 
-## <更新日志>
+
+
+<div class="callout blue" style="font-size:20px; font-weight:700;">
+<span style="background:#cfe2f6;color:#0f3c63;font-weight:600;font-size:30px;border-left:13px solid #2d73b9;padding:13px 18px;border-radius:13px;">更新日志：</span>
+</div>
 
 ---
 
